@@ -1473,6 +1473,22 @@ function prentSchakel() {
 function prentDicht() {
   WI.prent = false; bewaarWI(); sluitMenus(); teken(); window.scrollTo(0, 0);
 }
+/* knop AR | NL bovenin het prentenboek: de tekst onder de plaatjes in het
+   Arabisch of in het Nederlands. De keuze wordt onthouden (WI.prentTaal). */
+function prentTaalKnop() {
+  const k = document.getElementById('btnPrentTaal');
+  if (!k) return;
+  const nl = WI.prentTaal === 'nl';
+  k.innerHTML = '<span class="' + (nl ? '' : 'op') + '">AR</span><span class="' + (nl ? 'op' : '') + '">NL</span>';
+  k.setAttribute('aria-label', nl ? 'Tekst in het Arabisch tonen' : 'Tekst in het Nederlands tonen');
+  k.onclick = () => {
+    WI.prentTaal = nl ? 'ar' : 'nl'; bewaarWI();
+    const b = document.querySelector('.prent-boek');
+    if (b) b.classList.toggle('nl', WI.prentTaal === 'nl');
+    prentTaalKnop();
+    if (prentPas) prentPas();
+  };
+}
 /* onthoud de bladzijde: na een tik op een woord wordt het scherm opnieuw getekend */
 const PRENT_BLAD = {};
 /* de maatfunctie van het open prentenboek: A−/A+ roept hem meteen aan */
@@ -1490,6 +1506,9 @@ function maakPrent(blad, scenes, klaar) {
   const kop = el('div', 'prent-kop');
   const titel = t.querySelector(':scope > .tekst-titel');
   if (titel) kop.appendChild(titel);
+  const prentZinnen = (les(S.les) || {}).zinnen || [];
+  boek.classList.toggle('nl', WI.prentTaal === 'nl');
+  prentTaalKnop();
   const bladen = el('div', 'prent-bladen');
   const bladz = scenes.map((sc, i) => {
     const b = el('div', 'prent-scene');
@@ -1506,7 +1525,13 @@ function maakPrent(blad, scenes, klaar) {
       sp.style.transitionDelay = (0.2 + (z - sc.van) * 0.15) + 's';
       tx.appendChild(sp); tx.appendChild(document.createTextNode(' '));
     }
-    b.appendChild(p); b.appendChild(tx);
+    /* dezelfde zinnen in het Nederlands (knop AR | NL bovenin) */
+    const nl = el('div', 'prent-nl');
+    for (let z = sc.van; z <= sc.tot; z++) {
+      const zin = (prentZinnen[z] || {}).nl;
+      if (zin) { const sp = el('span', 'nl-zin'); sp.textContent = zin; nl.appendChild(sp); nl.appendChild(document.createTextNode(' ')); }
+    }
+    b.appendChild(p); b.appendChild(tx); b.appendChild(nl);
     bladen.appendChild(b);
     return b;
   });
@@ -1587,7 +1612,8 @@ function maakPrent(blad, scenes, klaar) {
     const breed = Math.min(boek.clientWidth, 640);
     let f = Math.min(30, Math.max(22, breed * 0.062)) * (S.zoom || 1);
     bladz.forEach(b => b.classList.add('meet'));
-    const hoogste = () => Math.max(...bladz.map(b => b.querySelector('.prent-tekst').offsetHeight));
+    const sel = boek.classList.contains('nl') ? '.prent-nl' : '.prent-tekst';
+    const hoogste = () => Math.max(...bladz.map(b => b.querySelector(sel).offsetHeight));
     boek.style.setProperty('--pf', f + 'px');
     /* groter zetten (A+) mag de tekst wat meer ruimte geven, het plaatje blijft zichtbaar */
     let deel = Math.min(0.66, 0.5 * Math.max(1, S.zoom || 1));
@@ -1596,7 +1622,7 @@ function maakPrent(blad, scenes, klaar) {
        Pas als dat nog niet genoeg is, worden de letters kleiner. */
     bladz.forEach(b => b.classList.remove('vloei'));
     for (const b of bladz) {
-      const tx = b.querySelector('.prent-tekst');
+      const tx = b.querySelector(sel);
       if (tx.offsetHeight > ruimte * deel) {
         const zonder = tx.offsetHeight;
         b.classList.add('vloei');

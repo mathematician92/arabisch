@@ -229,6 +229,19 @@ body.prent-vol #btnMenu,body.prent-vol #btnPrentDicht{display:flex;align-items:c
   width:40px;height:40px;border-radius:50%;border:0;background:rgba(30,22,14,.55);color:#fff;font-size:19px;line-height:1;
   box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer}
 body.prent-vol header .hwrap,body.prent-vol header #stappen{display:none}
+.prent-taal{display:none}
+body.prent-vol #btnPrentTaal{display:flex;position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 54px);pointer-events:auto;
+  border:0;padding:3px;border-radius:999px;background:rgba(30,22,14,.55);box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer;
+  font:600 12px/1 'IBM Plex Sans',system-ui,sans-serif;letter-spacing:.04em}
+body.prent-vol #btnPrentTaal span{padding:6px 8px;border-radius:999px;color:rgba(255,255,255,.75)}
+body.prent-vol #btnPrentTaal span.op{background:#FFF6E4;color:var(--rubric)}
+body.prent-vol header.menu-open #btnPrentTaal{display:none}
+.prent-nl{display:none;flex:0 0 auto;direction:ltr;text-align:center;padding:14px 18px 2px;color:var(--perk-ink);
+  font-family:'Newsreader','IBM Plex Sans',serif;font-size:calc(var(--pf,26px) * .74);line-height:1.5}
+.prent-nl .nl-zin{display:block;margin-bottom:.25em}
+.prent-scene.vloei .prent-nl .nl-zin{display:inline}
+.prent-boek.nl .prent-tekst{display:none}
+.prent-boek.nl .prent-nl{display:block}
 body.prent-vol header.menu-open{background:var(--paper);box-shadow:0 6px 24px rgba(0,0,0,.25)}
 body.prent-vol header.menu-open .hwrap{display:flex;padding-bottom:12px}
 body.prent-vol header.menu-open #btnMenu{background:var(--ink);color:var(--card)}
@@ -1094,6 +1107,7 @@ button.pil-ev{cursor:pointer;border-color:var(--carry)}
     <button class="mob-lees" id="btnLeesMob" hidden aria-label="Voorlezen" aria-expanded="false">&#128264;</button>
     <button class="mob-zicht zicht-knop" id="btnZichtMob" hidden></button>
     <button class="mob-stap" id="btnStap" aria-expanded="false"></button>
+    <button class="prent-taal" id="btnPrentTaal"></button>
     <button class="prent-dicht" id="btnPrentDicht" aria-label="Sluit het prentenboek" title="Alleen tekst">&#10005;</button>
   </div>
   <div class="hwrap">
