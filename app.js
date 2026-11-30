@@ -1633,9 +1633,9 @@ function maakPrent(blad, scenes, klaar) {
     const ruimte = bladen.clientHeight;
     if (!ruimte) return;
     const breed = Math.min(boek.clientWidth, 640);
-    const zoom = Math.min(PRENT_ZOOM, S.zoom || 1);
     zoomKnop();
-    const f = Math.min(30, Math.max(22, breed * 0.062)) * zoom;
+    /* vijf vaste standen (A−/A+); op een breder scherm naar verhouding groter */
+    const f = PRENT_PX[prentStap()] * Math.min(30, Math.max(22, breed * 0.062)) / 24.18;
     boek.style.setProperty('--pf', f + 'px');
     const grens = ruimte * 0.66;
     const isNl = boek.classList.contains('nl');
@@ -4005,16 +4005,29 @@ function pasWeergaveToe() {
   document.documentElement.style.setProperty('--zoom', S.zoom || 1);
   const z = document.getElementById('btnDonker');
   if (z) z.textContent = S.donker ? '☀' : '☾';
-  const u = document.getElementById('btnUit');
-  if (u) u.disabled = (S.zoom || 1) <= 0.75;
   zoomKnop();
   if (prentPas) prentPas();
 }
-/* A+ gaat tot 1,6 keer; in het prentenboek tot 1,45 keer (35 px op de telefoon) */
-const PRENT_ZOOM = 1.45;
+/* In het prentenboek hebben A−/A+ een eigen stand (WI.prentStap): vijf vaste
+   lettergroottes, op de telefoon 17, 19, 21, 23 en 25 px. Buiten het
+   prentenboek gaat A+ zoals altijd van 0,75 tot 1,6 keer. */
+const PRENT_PX = [17, 19, 21, 23, 25];
+const prentStap = () => Math.max(0, Math.min(PRENT_PX.length - 1, WI.prentStap == null ? 2 : WI.prentStap));
+const inPrent = () => document.body.classList.contains('prent-vol');
 function zoomKnop() {
-  const i = document.getElementById('btnIn');
-  if (i) i.disabled = (S.zoom || 1) >= (document.body.classList.contains('prent-vol') ? PRENT_ZOOM : 1.6);
+  const i = document.getElementById('btnIn'), u = document.getElementById('btnUit');
+  if (inPrent()) {
+    if (i) i.disabled = prentStap() >= PRENT_PX.length - 1;
+    if (u) u.disabled = prentStap() <= 0;
+  } else {
+    if (i) i.disabled = (S.zoom || 1) >= 1.6;
+    if (u) u.disabled = (S.zoom || 1) <= 0.75;
+  }
+}
+function prentGrootte(d) {
+  WI.prentStap = Math.max(0, Math.min(PRENT_PX.length - 1, prentStap() + d)); bewaarWI();
+  zoomKnop();
+  if (prentPas) prentPas();
 }
 
 function stelWeergaveIn(veld, waarde) {
@@ -4032,9 +4045,9 @@ try {
 } catch (e) { /* eerste keer */ }
 
 document.getElementById('btnIn').onclick =
-  () => stelWeergaveIn('zoom', Math.min(1.6, Math.round(((S.zoom || 1) + 0.15) * 100) / 100));
+  () => inPrent() ? prentGrootte(1) : stelWeergaveIn('zoom', Math.min(1.6, Math.round(((S.zoom || 1) + 0.15) * 100) / 100));
 document.getElementById('btnUit').onclick =
-  () => stelWeergaveIn('zoom', Math.max(0.75, Math.round(((S.zoom || 1) - 0.15) * 100) / 100));
+  () => inPrent() ? prentGrootte(-1) : stelWeergaveIn('zoom', Math.max(0.75, Math.round(((S.zoom || 1) - 0.15) * 100) / 100));
 document.getElementById('btnDonker').onclick = () => stelWeergaveIn('donker', !S.donker);
 pasWeergaveToe();
 
