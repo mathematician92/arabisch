@@ -1509,32 +1509,38 @@ function maakPrent(blad, scenes, klaar) {
   const prentZinnen = (les(S.les) || {}).zinnen || [];
   boek.classList.toggle('nl', WI.prentTaal === 'nl');
   prentTaalKnop();
-  const bladen = el('div', 'prent-bladen');
-  const bladz = scenes.map((sc, i) => {
-    const b = el('div', 'prent-scene');
-    const p = el('div', 'prent-plaat');
-    const img = el('img');
-    img.src = 'data/plaatjes/' + sc.plaat; img.alt = '';
-    p.appendChild(img);
-    const tx = el('div', 'prent-tekst');
-    for (let z = sc.van; z <= sc.tot; z++) {
-      const sp = t.querySelector('.zin[data-zin="' + z + '"]');
-      if (!sp) continue;
+
+  /* De zinnen zelf (Arabisch en Nederlands) worden één keer gemaakt; de
+     bladzijden worden er telkens opnieuw mee gevuld. */
+  const arZin = {}, nlZin = {};
+  for (const sc of scenes) for (let z = sc.van; z <= sc.tot; z++) {
+    const sp = t.querySelector('.zin[data-zin="' + z + '"]');
+    if (sp) {
       /* een <br> achter de zin hoort er niet meer bij: elke zin staat al op een eigen regel */
       if (sp.nextSibling && sp.nextSibling.nodeName === 'BR') sp.nextSibling.remove();
-      sp.style.transitionDelay = (0.2 + (z - sc.van) * 0.15) + 's';
-      tx.appendChild(sp); tx.appendChild(document.createTextNode(' '));
+      arZin[z] = sp;
     }
-    /* dezelfde zinnen in het Nederlands (knop AR | NL bovenin) */
-    const nl = el('div', 'prent-nl');
-    for (let z = sc.van; z <= sc.tot; z++) {
-      const zin = (prentZinnen[z] || {}).nl;
-      if (zin) { const sp = el('span', 'nl-zin'); sp.textContent = zin; nl.appendChild(sp); nl.appendChild(document.createTextNode(' ')); }
-    }
-    b.appendChild(p); b.appendChild(tx); b.appendChild(nl);
-    bladen.appendChild(b);
-    return b;
-  });
+    const zin = (prentZinnen[z] || {}).nl;
+    if (zin) { const s = el('span', 'nl-zin'); s.textContent = zin; nlZin[z] = s; }
+  }
+  const vul = (tx, nl, zinnen) => {
+    zinnen.forEach((z, k) => {
+      const sp = arZin[z];
+      if (sp) { sp.style.transitionDelay = (0.2 + k * 0.15) + 's'; tx.appendChild(sp); tx.appendChild(document.createTextNode(' ')); }
+      if (nlZin[z]) { nl.appendChild(nlZin[z]); nl.appendChild(document.createTextNode(' ')); }
+    });
+  };
+
+  const bladen = el('div', 'prent-bladen');
+  const nav = el('div', 'prent-nav');
+  const vorige = el('button', 'knop zacht', '← Vorige');
+  const mid = el('div', 'prent-midden');
+  const stip = el('div', 'prent-stip');
+  const nr = el('div', 'prent-nr');
+  mid.appendChild(stip); mid.appendChild(nr);
+  const volgende = el('button', 'knop', 'Volgende →');
+  nav.appendChild(vorige); nav.appendChild(mid); nav.appendChild(volgende);
+
   /* slotbladzijde: het plaatje van het begin, en dan door naar de woorden */
   const slot = el('div', 'prent-scene prent-slot');
   const si = el('img'); si.src = 'data/plaatjes/' + scenes[0].plaat; si.alt = '';
@@ -1544,30 +1550,47 @@ function maakPrent(blad, scenes, klaar) {
   slot.appendChild(el('p', '', 'Je hebt het verhaal gelezen.<br>Nu de woorden van deze les.'));
   slot.appendChild(el('div', 'prent-slot-tel', esc(klaar.tel)));
   const verder = el('button', 'knop', 'Naar de woordenlijst →');
-  verder.onclick = () => { document.body.classList.remove('prent-vol'); klaar.verder(); };
+  verder.onclick = () => { document.body.classList.remove('prent-vol'); zoomKnop(); klaar.verder(); };
   slot.appendChild(verder);
   if (klaar.wis) { const w = el('button', 'prent-wis', 'Aangetikte woorden wissen'); w.onclick = klaar.wis; slot.appendChild(w); }
+
+  /* Een bladzijde = een plaatje met een aantal zinnen. Past de tekst van een
+     scène niet onder het plaatje (bv. bij grote letters), dan wordt de scène
+     verdeeld over meer bladzijden met hetzelfde plaatje. */
+  let bladz = [], alle = [], n = 0, nu = -1, indeling = '';
+  const bouw = pag => {
+    bladz.forEach(b => b.remove());
+    bladz = pag.map(p => {
+      const b = el('div', 'prent-scene');
+      if (p.vloei) b.classList.add('vloei');
+      const pl = el('div', 'prent-plaat');
+      const img = el('img');
+      img.src = 'data/plaatjes/' + p.plaat; img.alt = '';
+      pl.appendChild(img);
+      const tx = el('div', 'prent-tekst'), nl = el('div', 'prent-nl');
+      vul(tx, nl, p.zinnen);
+      b.appendChild(pl); b.appendChild(tx); b.appendChild(nl);
+      bladen.insertBefore(b, slot);
+      return b;
+    });
+    alle = [...bladz, slot]; n = bladz.length;
+    stip.innerHTML = '';
+    bladz.forEach(() => stip.appendChild(el('i')));
+    stip.classList.toggle('veel', n > 8);
+    /* bij heel veel bladzijden alleen het nummer (8/25), geen rij stippen */
+    stip.classList.toggle('geen', n > 14);
+    nu = -1;
+  };
   bladen.appendChild(slot);
+  bouw(scenes.map(sc => ({ plaat: sc.plaat, zinnen: Array.from({ length: sc.tot - sc.van + 1 }, (_, k) => sc.van + k) })));
   boek.appendChild(kop);
   boek.appendChild(bladen);
-
-  const nav = el('div', 'prent-nav');
-  const vorige = el('button', 'knop zacht', '← Vorige');
-  const mid = el('div', 'prent-midden');
-  const stip = el('div', 'prent-stip');
-  bladz.forEach(() => stip.appendChild(el('i')));
-  const nr = el('div', 'prent-nr');
-  mid.appendChild(stip); mid.appendChild(nr);
-  const volgende = el('button', 'knop', 'Volgende →');
-  nav.appendChild(vorige); nav.appendChild(mid); nav.appendChild(volgende);
   boek.appendChild(nav);
   /* zinnen die in geen enkele scène vallen (hoort niet voor te komen) */
   const rest = [...t.querySelectorAll(':scope > .zin, :scope > br')];
   t.insertBefore(boek, t.firstChild);
   if (rest.length) { const r = el('div', 'prent-rest'); rest.forEach(x => r.appendChild(x)); t.appendChild(r); }
 
-  const alle = [...bladz, slot], n = bladz.length;
-  let nu = -1;
   const zet = i => {
     i = Math.max(0, Math.min(n, i));
     if (i === nu) return;
@@ -1601,45 +1624,77 @@ function maakPrent(blad, scenes, klaar) {
     if (j >= 0) zet(j);
   }).observe(t, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
-  /* Alles past altijd op het scherm, zonder scrollen: de tekst krijgt hoogstens
-     de helft van de ruimte (de letters worden zo nodig kleiner) en het plaatje
-     vult de rest. We meten de langste bladzijde, zodat de lettergrootte bij
-     het bladeren niet verspringt. */
+  /* Alles past op het scherm, zonder scrollen. De lettergrootte is vast: die
+     kies je zelf met A−/A+. De tekst krijgt hoogstens de helft van de ruimte
+     (bij grotere letters wat meer); past een scène daar niet in, dan komen er
+     bladzijden bij met hetzelfde plaatje. */
   const pas = () => {
     if (!boek.isConnected) { removeEventListener('resize', pas); return; }
     const ruimte = bladen.clientHeight;
     if (!ruimte) return;
     const breed = Math.min(boek.clientWidth, 640);
-    let f = Math.min(30, Math.max(22, breed * 0.062)) * (S.zoom || 1);
-    bladz.forEach(b => b.classList.add('meet'));
-    const sel = boek.classList.contains('nl') ? '.prent-nl' : '.prent-tekst';
-    const hoogste = () => Math.max(...bladz.map(b => b.querySelector(sel).offsetHeight));
+    const zoom = Math.min(PRENT_ZOOM, S.zoom || 1);
+    zoomKnop();
+    const f = Math.min(30, Math.max(22, breed * 0.062)) * zoom;
     boek.style.setProperty('--pf', f + 'px');
-    /* groter zetten (A+) mag de tekst wat meer ruimte geven, het plaatje blijft zichtbaar */
-    let deel = Math.min(0.66, 0.5 * Math.max(1, S.zoom || 1));
-    /* Een bladzijde met veel (korte) zinnen: elke zin op een eigen regel kost
-       te veel plaats, dan lopen de zinnen daar door zoals in een gewone tekst.
-       Pas als dat nog niet genoeg is, worden de letters kleiner. */
-    bladz.forEach(b => b.classList.remove('vloei'));
-    for (const b of bladz) {
-      const tx = b.querySelector(sel);
-      if (tx.offsetHeight > ruimte * deel) {
-        const zonder = tx.offsetHeight;
-        b.classList.add('vloei');
-        if (tx.offsetHeight >= zonder) b.classList.remove('vloei');
+    const grens = ruimte * Math.min(0.66, 0.5 * Math.max(1, zoom));
+    const isNl = boek.classList.contains('nl');
+    /* meten in een onzichtbare bladzijde, met kopieën van de zinnen */
+    const m = el('div', 'prent-scene meet');
+    const mt = el('div', isNl ? 'prent-nl' : 'prent-tekst');
+    if (isNl) mt.style.display = 'block';
+    m.appendChild(el('div', 'prent-plaat')); m.appendChild(mt);
+    bladen.appendChild(m);
+    const hoog = (zinnen, vloei) => {
+      m.classList.toggle('vloei', vloei);
+      mt.innerHTML = '';
+      for (const z of zinnen) {
+        const s = isNl ? nlZin[z] : arZin[z];
+        if (s) { mt.appendChild(s.cloneNode(true)); mt.appendChild(document.createTextNode(' ')); }
       }
+      return mt.offsetHeight;
+    };
+    /* past dit stuk? eerst elke zin op een eigen regel, anders doorlopend */
+    const past = zinnen => hoog(zinnen, false) <= grens ? { vloei: false } : hoog(zinnen, true) <= grens ? { vloei: true } : null;
+    const pag = [];
+    for (const sc of scenes) {
+      const zinnen = Array.from({ length: sc.tot - sc.van + 1 }, (_, k) => sc.van + k);
+      /* zo min mogelijk bladzijden, en de zinnen er zo gelijk mogelijk over verdeeld */
+      let stukken = null;
+      for (let k = 1; k <= zinnen.length && !stukken; k++) {
+        const lang = zinnen.map(z => ((isNl ? nlZin[z] : arZin[z]) || {}).textContent?.length || 0);
+        const totaal = lang.reduce((a, b) => a + b, 0);
+        const grenzen = [];
+        let c = 0, deel = 1;
+        lang.forEach((l, i) => { c += l; if (deel < k && c >= totaal * deel / k && i < zinnen.length - 1) { grenzen.push(i + 1); deel++; } });
+        const delen = [];
+        let a = 0;
+        for (const g of [...grenzen, zinnen.length]) { if (g > a) delen.push(zinnen.slice(a, g)); a = g; }
+        const res = delen.map(d => past(d));
+        if (res.every(r => r)) stukken = delen.map((d, i) => ({ plaat: sc.plaat, zinnen: d, vloei: res[i].vloei }));
+        else if (k === zinnen.length) stukken = delen.map((d, i) => ({ plaat: sc.plaat, zinnen: d, vloei: !!(res[i] && res[i].vloei) || d.length > 1 }));
+      }
+      pag.push(...stukken);
     }
-    while (f > 14 && hoogste() > ruimte * deel) {
-      /* liever een iets kleiner plaatje dan heel kleine letters */
-      if (f <= 20 && deel < 0.6) { deel = 0.6; continue; }
-      f -= 1; boek.style.setProperty('--pf', f + 'px');
+    m.remove();
+    const sleutelNu = pag.map(p => p.zinnen.join(',') + (p.vloei ? 'v' : '')).join('|');
+    if (sleutelNu !== indeling) {
+      /* blijf bij de zin waar je was */
+      const eerste = nu >= 0 && nu < n ? (bladz[nu].querySelector('.zin') || {}).dataset : null;
+      const z0 = eerste ? +eerste.zin : null;
+      const opSlot = nu === n && n > 0;
+      indeling = sleutelNu;
+      bouw(pag);
+      let doel = 0;
+      if (opSlot) doel = n;
+      else if (z0 != null) doel = Math.max(0, pag.findIndex(p => p.zinnen.includes(z0)));
+      boek.classList.add('stil');
+      zet(doel);
+      setTimeout(() => boek.classList.remove('stil'), 50);
     }
-    bladz.forEach(b => b.classList.remove('meet'));
   };
   addEventListener('resize', pas);
   prentPas = pas;
-  requestAnimationFrame(pas);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pas);
 
   /* opnieuw getekend (na een tik)? dan zonder inloop-animatie */
   if (sleutel in PRENT_BLAD) {
@@ -1647,6 +1702,8 @@ function maakPrent(blad, scenes, klaar) {
     setTimeout(() => boek.classList.remove('stil'), 50);
   }
   zet(PRENT_BLAD[sleutel] || 0);
+  requestAnimationFrame(() => { pas(); if (PRENT_BLAD[sleutel] != null && nu !== PRENT_BLAD[sleutel]) zet(PRENT_BLAD[sleutel]); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pas);
 }
 
 /* ---------------- voorlezen ----------------
@@ -3795,6 +3852,7 @@ function teken() {
   const m = document.getElementById('main');
   m.innerHTML = '';
   document.body.classList.remove('prent-vol');
+  zoomKnop();
 
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
   if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
@@ -3949,9 +4007,14 @@ function pasWeergaveToe() {
   if (z) z.textContent = S.donker ? '☀' : '☾';
   const u = document.getElementById('btnUit');
   if (u) u.disabled = (S.zoom || 1) <= 0.75;
-  const i = document.getElementById('btnIn');
-  if (i) i.disabled = (S.zoom || 1) >= 1.6;
+  zoomKnop();
   if (prentPas) prentPas();
+}
+/* A+ gaat tot 1,6 keer; in het prentenboek tot 1,45 keer (35 px op de telefoon) */
+const PRENT_ZOOM = 1.45;
+function zoomKnop() {
+  const i = document.getElementById('btnIn');
+  if (i) i.disabled = (S.zoom || 1) >= (document.body.classList.contains('prent-vol') ? PRENT_ZOOM : 1.6);
 }
 
 function stelWeergaveIn(veld, waarde) {

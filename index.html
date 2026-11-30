@@ -190,13 +190,14 @@ body.donker .prent-tekst .w.klinkt-nu{background:#B23A48;box-shadow:0 0 0 2px #B
 .prent-nav{flex:0 0 auto;display:flex;align-items:center;gap:8px;direction:ltr;
   padding:6px 12px calc(10px + env(safe-area-inset-bottom));
   font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:1.4}
-.prent-nav .knop{padding:8px 14px;margin:0;min-width:104px}
+.prent-nav .knop{padding:8px 14px;margin:0;min-width:104px;white-space:nowrap}
 .prent-nav .knop.zacht{background:rgba(255,255,255,.55);border-color:var(--perk-rand);color:var(--perk-ink)}
 .prent-nav .knop:disabled{opacity:.35}
 .prent-midden{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
 .prent-stip{display:flex;justify-content:center;gap:6px;cursor:pointer}
 .prent-stip i{width:8px;height:8px;border-radius:50%;background:var(--perk-rand);opacity:.6;transition:.3s}
 .prent-stip i.op{opacity:1;background:var(--rubric);width:22px;border-radius:4px}
+.prent-stip.geen{display:none}.prent-midden{min-width:0;flex:1 1 auto}.prent-stip.veel{gap:3px}.prent-stip.veel i{width:6px;height:6px;flex:0 0 auto}.prent-stip.veel i.op{width:14px}
 .prent-nr{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--perk-ink-2);min-height:15px}
 /* slotbladzijde */
 .prent-slot{direction:ltr;align-items:center;justify-content:center;text-align:center;gap:10px;padding:64px 24px 8px;
