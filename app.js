@@ -1557,8 +1557,12 @@ function maakPrent(blad, scenes, klaar) {
   /* Een bladzijde = een plaatje met een aantal zinnen. Past de tekst van een
      scène niet onder het plaatje (bv. bij grote letters), dan wordt de scène
      verdeeld over meer bladzijden met hetzelfde plaatje. */
-  let bladz = [], alle = [], n = 0, nu = -1, indeling = '';
+  let bladz = [], alle = [], n = 0, nu = -1, indeling = '', huidig = [];
+  /* PRENT_BLAD onthoudt bij welke zin je was (-1 = slotbladzijde), niet het
+     bladzijdenummer: de indeling kan na opnieuw tekenen anders uitvallen. */
+  let doelZin = PRENT_BLAD[sleutel];
   const bouw = pag => {
+    huidig = pag;
     bladz.forEach(b => b.remove());
     bladz = pag.map(p => {
       const b = el('div', 'prent-scene');
@@ -1594,7 +1598,7 @@ function maakPrent(blad, scenes, klaar) {
   const zet = i => {
     i = Math.max(0, Math.min(n, i));
     if (i === nu) return;
-    nu = i; PRENT_BLAD[sleutel] = i;
+    nu = i; PRENT_BLAD[sleutel] = i < n ? huidig[i].zinnen[0] : -1;
     alle.forEach((b, j) => b.classList.toggle('op', j === i));
     [...stip.children].forEach((d, j) => d.classList.toggle('op', j === i));
     boek.classList.toggle('einde', i === n);
@@ -1680,9 +1684,8 @@ function maakPrent(blad, scenes, klaar) {
     const sleutelNu = pag.map(p => p.zinnen.join(',') + (p.vloei ? 'v' : '')).join('|');
     if (sleutelNu !== indeling) {
       /* blijf bij de zin waar je was */
-      const eerste = nu >= 0 && nu < n ? (bladz[nu].querySelector('.zin') || {}).dataset : null;
-      const z0 = eerste ? +eerste.zin : null;
-      const opSlot = nu === n && n > 0;
+      const z0 = doelZin !== undefined ? doelZin : nu >= 0 && nu < n ? huidig[nu].zinnen[0] : nu === n && n > 0 ? -1 : null;
+      const opSlot = z0 === -1;
       indeling = sleutelNu;
       bouw(pag);
       let doel = 0;
@@ -1692,6 +1695,7 @@ function maakPrent(blad, scenes, klaar) {
       zet(doel);
       setTimeout(() => boek.classList.remove('stil'), 50);
     }
+    doelZin = undefined;
   };
   addEventListener('resize', pas);
   prentPas = pas;
@@ -1701,8 +1705,8 @@ function maakPrent(blad, scenes, klaar) {
     boek.classList.add('stil');
     setTimeout(() => boek.classList.remove('stil'), 50);
   }
-  zet(PRENT_BLAD[sleutel] || 0);
-  requestAnimationFrame(() => { pas(); if (PRENT_BLAD[sleutel] != null && nu !== PRENT_BLAD[sleutel]) zet(PRENT_BLAD[sleutel]); });
+  zet(doelZin === -1 ? n : Math.max(0, huidig.findIndex(p => p.zinnen.includes(doelZin))));
+  requestAnimationFrame(pas);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(pas);
 }
 
