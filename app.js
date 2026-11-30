@@ -1625,8 +1625,8 @@ function maakPrent(blad, scenes, klaar) {
   }).observe(t, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
   /* Alles past op het scherm, zonder scrollen. De lettergrootte is vast: die
-     kies je zelf met A−/A+. De tekst krijgt hoogstens de helft van de ruimte
-     (bij grotere letters wat meer); past een scène daar niet in, dan komen er
+     kies je zelf met A−/A+. De tekst krijgt hoogstens twee derde (66%) van de
+     ruimte, het plaatje de rest; past een scène daar niet in, dan komen er
      bladzijden bij met hetzelfde plaatje. */
   const pas = () => {
     if (!boek.isConnected) { removeEventListener('resize', pas); return; }
@@ -1637,7 +1637,7 @@ function maakPrent(blad, scenes, klaar) {
     zoomKnop();
     const f = Math.min(30, Math.max(22, breed * 0.062)) * zoom;
     boek.style.setProperty('--pf', f + 'px');
-    const grens = ruimte * Math.min(0.66, 0.5 * Math.max(1, zoom));
+    const grens = ruimte * 0.66;
     const isNl = boek.classList.contains('nl');
     /* meten in een onzichtbare bladzijde, met kopieën van de zinnen */
     const m = el('div', 'prent-scene meet');
