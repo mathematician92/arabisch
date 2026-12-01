@@ -4470,7 +4470,8 @@ function tekenIndex() {
 
 /* ---------------- woorden herhalen ----------------
    Gespreide herhaling over alle boeken heen. Een woord komt erin zodra je het
-   in het oefenboekje bij Overhoren (Nederlands → Arabisch) goed hebt.
+   in het oefenboekje bij Overhoren (Nederlands → Arabisch) goed hebt, of
+   zodra het op je moeilijke lijst staat.
    Zes bakjes: na 1 dag, 3 dagen, 1 week, 2 weken, 1 maand en 2 maanden.
    Goed = een bakje verder, fout = terug naar bakje 1 (morgen weer).
    Na het zesde bakje (bakje 7) zit het woord in je geheugen en komt het niet
@@ -4484,12 +4485,20 @@ const HH_DAGEN = [1, 3, 7, 14, 30, 60];          /* wachttijd ná bakje 1..6 */
 const hhVandaag = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const hhLees = id => { const v = (S.herh || {})[id] || 0; return { seq: Math.floor(v / 1e7), bak: Math.floor(v / 1e6) % 10, dag: v % 1e6 }; };
 function hhZet(id, bak, dag) { S.herh[id] = (hhLees(id).seq + 1) * 1e7 + bak * 1e6 + dag; }
-function hhErbij(id) {
+function hhErbij(id, bron = lesSleutel()) {
   if (!S.herh) S.herh = {};
-  if (S.herh[id] || !lem(id)) return;
+  if (S.herh[id] || !lem(id)) return false;
   hhZet(id, 1, hhVandaag() + 1);
   if (!S.herhBron) S.herhBron = {};
-  S.herhBron[id] = lesSleutel();
+  if (bron) S.herhBron[id] = bron;
+  return true;
+}
+/* woorden op je moeilijke lijst gaan ook mee (vanaf morgen); waar ze vandaan
+   komen, zoekt hhBron dan zelf op */
+function hhMoeilijk() {
+  let nieuw = false;
+  for (const id of S.moeilijk) if (hhErbij(id, null)) nieuw = true;
+  if (nieuw) bewaar();
 }
 /* woorden die op of vóór `tot` aan de beurt zijn, de oudste eerst */
 function hhKlaar(tot = hhVandaag()) {
@@ -4609,6 +4618,7 @@ function hhVolgende() {
 function hhKnop() {
   const k = document.getElementById('btnHerhaal');
   if (!k) return;
+  hhMoeilijk();
   const n = hhTeDoen();
   k.hidden = !Object.keys(S.herh || {}).length;
   k.classList.toggle('vol', n > 0 && S.scherm !== 'herhaal');
@@ -4672,7 +4682,7 @@ function tekenHerhaal() {
     blad.appendChild(el('div', 'bk-kop', 'Woorden herhalen'));
     if (!hhIn() && !hhGeheugen()) {
       blad.appendChild(el('p', 'bk-sub', 'Hier herhaal je woorden op het juiste moment, zodat je ze niet meer vergeet. ' +
-        'Een woord komt erin zodra je het in het oefenboekje bij Overhoren goed hebt.'));
+        'Een woord komt erin zodra je het in het oefenboekje bij Overhoren goed hebt, of als het op je moeilijke lijst staat.'));
       hhTerugKnop(blad, 'Terug naar je les');
       return blad;
     }
