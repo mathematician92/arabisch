@@ -2776,9 +2776,9 @@ const zinBruikbaar = (z, min, max) => z && z.nl && z.woorden.length >= min && z.
 /* ---- kan deze les luisteren? een opname uit het boek, of een Arabische stem ---- */
 function luisterKan() {
   if (Opname.heeft(lesSleutel())) return true;
-  if (!Stem.kan()) return false;
-  if (!Stem.arabisch.length) Stem.zoek();
-  return Stem.arabisch.length > 0;
+  /* net als Voorlezen: kan het toestel voorlezen, dan mag het. Veel telefoons
+     noemen hun Arabische stem niet in de lijst en lezen toch Arabisch voor. */
+  return Stem.kan();
 }
 /* één zin laten horen: uit de opname (van het eerste tot het laatste woord) of met de stem */
 const BkGeluid = {
