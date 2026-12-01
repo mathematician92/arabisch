@@ -41,7 +41,7 @@ const S = {
 const STAPPEN = [
   { t: 'Lezen' },
   { t: 'Woorden' },
-  { t: 'Overhoren' },
+  { t: 'Oefenen' },
   { t: 'Extra teksten' },
   { t: 'Spreken' },
   { t: 'Herhaling' },
@@ -130,6 +130,7 @@ function pak() {
     boek: S.boek, les: S.les, stap: S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
     gewist: S.gewist || 0,      /* moment van 'Alles wissen' */
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
+    herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
     /* Wat je in stap 1 of 6 hebt aangetikt is nog niet vastgelegd — dat
        gebeurt pas met de knop onderaan. Toch bewaren we het, met een merkje
        erbij van welke les en welke stap het was, zodat een onderbroken
@@ -147,6 +148,8 @@ function zet(r) {
   S.moeilijk = new Set(r.moeilijk || []);
   S.gelezen = new Set(r.gelezen || []);
   S.score = r.score || {};
+  S.herh = r.herh || {};
+  S.herhBron = r.herhBron || {};
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
   S.gewist = r.gewist || 0;
@@ -214,6 +217,9 @@ function samenvoeg(a, b) {
     score: hoogste(a.score, b.score),
     hints: hoogste(a.hints, b.hints),
     oefen: Object.assign({}, a.oefen, b.oefen),
+    /* woorden herhalen: het volgnummer staat vooraan, dus hoogste = laatste */
+    herh: hoogste(a.herh, b.herh),
+    herhBron: Object.assign({}, b.herhBron, a.herhBron),
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
     geklikt: nieuwste.geklikt || [], geklikVoor: nieuwste.geklikVoor || '',
@@ -832,6 +838,7 @@ function tekenKop() {
   if (bi) bi.classList.toggle('aan', S.scherm === 'lijst');
   const bo = document.getElementById('btnOverzicht');
   if (bo) bo.classList.toggle('aan', S.scherm === 'boek');
+  hhKnop();
   /* de smalle balk op de telefoon */
   const mt = document.getElementById('mobTitel');
   if (mt) {
@@ -839,6 +846,7 @@ function tekenKop() {
     mt.innerHTML = L ? esc(lesKop()) + ' \u2014 <span class="ar">' + esc(L.titel) + '</span>'
       : S.scherm === 'boek' ? 'Overzicht'
       : S.scherm === 'reeks' ? esc((REEKSEN.find(x => x.id === S.reeks) || {}).naam || 'Overzicht')
+      : S.scherm === 'herhaal' ? 'Woorden herhalen'
       : 'Mijn woorden';
   }
   /* knop Alle / Nieuw / Eerder: alleen waar de lestekst gelezen wordt */
@@ -2697,6 +2705,13 @@ function toonAntwoord() {
    `opruimen` zet de oefening terug, zodat hij de volgende keer opnieuw begint. */
 function eindeKnoppen(huidig, opruimen) {
   const a = el('div', 'acties');
+  /* extra oefening vanuit het oefenboekje: terug naar het boekje */
+  if (S.bk && S.bk.extra) {
+    const t = el('button', 'knop', 'Terug naar het oefenboekje');
+    t.onclick = () => { if (opruimen) opruimen(); S.bk.extra = null; teken(); window.scrollTo(0, 0); };
+    a.appendChild(t);
+    return a;
+  }
   const i = OEF_MODI.findIndex(x => x[0] === huidig);
   const vg = OEF_MODI[i + 1];
   if (vg) {
@@ -2723,18 +2738,669 @@ function modiBalk() {
   return b;
 }
 
+/* ---------------- oefenboekje ----------------
+   Stap 'Oefenen' is een vaste route van oefeningen, van makkelijk naar
+   moeilijk, zoals in een werkboek. Je ziet altijd hoeveel oefeningen er zijn,
+   hoeveel vragen een oefening heeft en hoever je bent; elke oefening kun je
+   overslaan of los aantikken.
+
+   De woorden van het boekje zijn de woorden van de les die je nog niet kent
+   (wat je bij Lezen aantikte, of nog niet geleerd hebt). Kent je alles al,
+   dan pakt het boekje tien woorden uit de les. Meer dan BK_DEEL woorden?
+   Dan komt Overhoren in delen.
+
+   Een fout antwoord komt later in dezelfde oefening terug; het totaal gaat
+   dan één omhoog ("vraag 9 van 19"). De stand per oefening staat in
+   scoreVan() onder '@s<nr>:<oefening>' (2 = gedaan, 1 = overgeslagen),
+   '@g..' (meteen goed) en '@n..' (aantal); '@b' is het nummer van het
+   boekje: Opnieuw beginnen telt dat op. Zo werkt samenvoegen (hoogste wint)
+   gewoon. */
+const BK_DEEL = 20;
+const BK_OEF = {
+  paren:   { naam: 'Paren', kort: 'Koppel woord en betekenis', opdr: 'Tik een betekenis en het Arabische woord dat erbij hoort.' },
+  zoek:    { naam: 'Zoek het woord', kort: 'Tik het woord aan in de zin', opdr: 'Tik in de Arabische zin het woord aan dat bij de betekenis hoort.' },
+  ovh:     { naam: 'Overhoren', kort: 'De woorden die je nog niet kent', opdr: 'Elk woord twee kanten op. Fout? Dan komt het later nog een keer terug.' },
+  gat:     { naam: 'Open plek', kort: 'Zet het woord terug in de zin', opdr: 'Welk woord hoort op de open plek in de zin?' },
+  ww:      { naam: 'Werkwoordvormen', kort: 'Welke vorm is het?', opdr: 'Kies de goede vorm van het werkwoord.' },
+  stam:    { naam: 'Stamletters', kort: 'Welke letters vormen de stam?', opdr: 'Wat zijn de stamletters van het woord?' },
+  zb:      { naam: 'Zinnen bouwen', kort: 'Zet de woorden in de goede volgorde', opdr: 'Tik de Arabische woorden in de goede volgorde.' },
+  begrip:  { naam: 'Zinnen begrijpen', kort: 'Welke vertaling hoort erbij? Wat komt eerst?', opdr: 'Lees de zin uit de tekst en kies de goede vertaling.' },
+  luister: { naam: 'Luister en kies', kort: 'Hoor een zin en kies de betekenis', opdr: 'Luister naar een zin uit de tekst. Wat betekent hij?' },
+  verhaal: { naam: 'Vragen over het verhaal', kort: 'Begrijp je wat er gebeurt?', opdr: 'Lees de vraag en kies het goede antwoord. Tik AR | NL voor de vertaling.' },
+};
+
+/* ---- de zin uit de les als gewone tekst ---- */
+const zinAr = z => z.woorden.map(w => w.w).join(' ') + (z.eind || '');
+const zinBruikbaar = (z, min, max) => z && z.nl && z.woorden.length >= min && z.woorden.length <= max && z.woorden.some(w => /[ء-ي]/.test(w.w));
+
+/* ---- kan deze les luisteren? een opname uit het boek, of een Arabische stem ---- */
+function luisterKan() {
+  if (Opname.heeft(lesSleutel())) return true;
+  if (!Stem.kan()) return false;
+  if (!Stem.arabisch.length) Stem.zoek();
+  return Stem.arabisch.length > 0;
+}
+/* één zin laten horen: uit de opname (van het eerste tot het laatste woord) of met de stem */
+const BkGeluid = {
+  au: null, k: null,
+  async zin(zi, traag) {
+    const k = lesSleutel(), z = les(S.les).zinnen[zi];
+    this.stop();
+    if (Opname.bezig) Opname.pauze();
+    if (Opname.heeft(k)) {
+      try {
+        if (!Opname.tijden[k]) { const r = await fetch('data/audio/' + k + '.json'); if (r.ok) Opname.tijden[k] = await r.json(); }
+      } catch (e) { /* dan de stem */ }
+      const T = Opname.tijden[k] || {};
+      const a = T[zi + '.0'], b = T[zi + '.' + (z.woorden.length - 1)];
+      if (a && b) {
+        if (!this.au || this.k !== k) { this.au = new Audio('data/audio/' + k + '.mp3'); this.k = k; }
+        const au = this.au, eind = b[1] + 0.15;
+        au.playbackRate = traag ? 0.7 : 1;
+        au.ontimeupdate = () => { if (au.currentTime >= eind) au.pause(); };
+        au.currentTime = a[0];
+        try { await au.play(); } catch (e) { /* eerst een tik nodig */ }
+        return;
+      }
+    }
+    if (!Stem.kan()) return;
+    if (!Stem.stem) Stem.zoek();
+    Stem.leeg();
+    const u = new SpeechSynthesisUtterance(Stem.zinTekst(z));
+    if (Stem.stem) u.voice = Stem.stem;
+    u.lang = (Stem.stem && Stem.stem.lang) || 'ar-SA';
+    u.rate = traag ? 0.6 : (S.tempo || 0.9);
+    speechSynthesis.speak(u);
+  },
+  stop() {
+    if (this.au) this.au.pause();
+    if (Stem.kan()) { try { speechSynthesis.cancel(); } catch (e) { /* laat maar */ } }
+  },
+};
+
+/* ---- het boekje van deze les samenstellen ---- */
+function bkMaak() {
+  const L = les(S.les), sc = scoreVan();
+  let woorden = meng(ovhPool()), allesBekend = false;
+  if (!woorden.length) { woorden = meng(lesWoorden()).slice(0, RONDE); allesBekend = true; }
+  const oef = [];
+  const voeg = (soort, items, deel, delen) => { if (items.length) oef.push({ soort, id: soort + (deel ? deel : ''), deel, delen, items }); };
+
+  /* 1. paren: sets van vijf, nooit twee keer dezelfde betekenis in één set */
+  const pw = woorden.slice(0, BK_DEEL), sets = [];
+  for (const id of pw) {
+    let s = sets.find(x => x.length < 5 && !x.some(y => lem(y).nl === lem(id).nl));
+    if (!s) { s = []; sets.push(s); }
+    s.push(id);
+  }
+  if (pw.length >= 3) voeg('paren', sets.filter(s => s.length >= 2));
+
+  /* 2. zoek het woord in een zin */
+  const zoek = [];
+  for (const id of woorden) {
+    if (zoek.length >= 5) break;
+    const k = zinMet(id);
+    if (k && k.lang >= 3 && k.lang <= 14 && k.z.woorden.filter(w => w.ids.includes(id)).length === 1) zoek.push({ id, zi: k.zi, wi: k.wi });
+  }
+  voeg('zoek', zoek);
+
+  /* 3. overhoren: alle woorden twee kanten op, in delen van BK_DEEL */
+  const delen = Math.ceil(woorden.length / BK_DEEL);
+  for (let d = 0; d < delen; d++) {
+    const w = woorden.slice(d * BK_DEEL, (d + 1) * BK_DEEL);
+    voeg('ovh', [...meng(w).map(id => ({ id, r: 'a' })), ...meng(w).map(id => ({ id, r: 'n' }))], delen > 1 ? d + 1 : 0, delen);
+  }
+
+  /* 4. open plek */
+  const gat = [], gatPool = [...woorden, ...meng(lesWoorden()).filter(i => !woorden.includes(i))];
+  for (const id of gatPool) { if (gat.length >= 8) break; if (gatVraag(id)) gat.push({ id }); }
+  voeg('gat', gat);
+
+  /* 5. werkwoordvormen en stamletters: eerst de woorden van het boekje */
+  const eerst = ids => [...ids.filter(i => woorden.includes(i)), ...meng(ids.filter(i => !woorden.includes(i)))];
+  const ww = eerst(wwWoorden()).filter(id => wwVraag(id)).slice(0, 6);
+  if (ww.length >= 3) voeg('ww', ww.map(id => ({ id })));
+  const st = eerst(stamWoorden()).slice(0, 6);
+  if (st.length >= 3) voeg('stam', st.map(id => ({ id })));
+
+  /* 6. zinnen bouwen */
+  voeg('zb', meng(zbZinnen()).slice(0, 5).map(zi => ({ zi })));
+
+  /* 7. zinnen begrijpen: welke vertaling, en één keer de volgorde */
+  const metNl = L.zinnen.map((z, zi) => zi).filter(zi => zinBruikbaar(L.zinnen[zi], 2, 20));
+  const begrip = [];
+  if (new Set(metNl.map(zi => L.zinnen[zi].nl)).size >= 3) {
+    for (const zi of meng(metNl).slice(0, 5)) begrip.push({ t: 'v', zi });
+    const rijen = [];
+    for (let i = 0; i + 3 < L.zinnen.length; i++) {
+      const r = [i, i + 1, i + 2, i + 3];
+      if (r.every(zi => zinBruikbaar(L.zinnen[zi], 2, 14)) && new Set(r.map(zi => zinAr(L.zinnen[zi]))).size === 4) rijen.push(r);
+    }
+    if (rijen.length) begrip.push({ t: 'o', zis: meng(rijen)[0] });
+  }
+  voeg('begrip', begrip);
+
+  /* 8. luister en kies */
+  if (luisterKan() && new Set(metNl.map(zi => L.zinnen[zi].nl)).size >= 3)
+    voeg('luister', meng(metNl.filter(zi => L.zinnen[zi].woorden.length <= 14)).slice(0, 5).map(zi => ({ zi })));
+
+  /* 9. vragen over het verhaal (alleen als ze voor deze les geschreven zijn) */
+  if (L.vragen && L.vragen.length) voeg('verhaal', L.vragen.map((v, i) => ({ i })));
+
+  return { sleutel: bkSleutel(), woorden, allesBekend, oef, nu: -1, st: null, melding: null, luister: luisterKan() };
+}
+const bkSleutel = () => lesSleutel() + '|' + (S.gelezen.has(lesSleutel()) ? 1 : 0) + '|' + (scoreVan()['@b'] || 0);
+function bkHuidig() {
+  /* opnieuw samenstellen bij een andere les, na Lezen, na Opnieuw beginnen, of
+     als het geluid pas na het openen beschikbaar kwam (nog niet begonnen) */
+  if (!S.bk || S.bk.sleutel !== bkSleutel() || (S.bk.nu < 0 && !S.bk.extra && S.bk.luister !== luisterKan())) S.bk = bkMaak();
+  return S.bk;
+}
+const bkPre = () => '@s' + (scoreVan()['@b'] || 0) + ':';
+const bkStand = o => scoreVan()[bkPre() + o.id] || 0;
+const bkNaam = o => BK_OEF[o.soort].naam + (o.deel ? ` (deel ${o.deel} van ${o.delen})` : '');
+function bkEenheid(o) {
+  const n = o.soort === 'paren' ? o.items.flat().length : o.items.length;
+  return n + ' ' + (o.soort === 'paren' ? 'paren' : o.soort === 'zb' ? (n === 1 ? 'zin' : 'zinnen') : (n === 1 ? 'vraag' : 'vragen'));
+}
+
+function bkStart(i) {
+  const B = S.bk;
+  BkGeluid.stop();
+  B.nu = i;
+  B.st = null;
+  if (i >= 0 && i < B.oef.length) {
+    const o = B.oef[i];
+    B.st = { rij: o.items.map((_, k) => k), tot: o.items.length, klaar: 0, goed: 0, uitslag: {}, vraag: null, antwoord: null, keer: null };
+  }
+  bewaarPlek();
+}
+/* oefening klaar of overgeslagen: stand bewaren en door naar de volgende die nog niet af is */
+function bkAf(gedaan) {
+  const B = S.bk, o = B.oef[B.nu], sc = scoreVan(), st = B.st;
+  if (gedaan) {
+    sc[bkPre() + o.id] = 2;
+    sc['@g' + bkPre().slice(2) + o.id] = st.goed;
+    sc['@n' + bkPre().slice(2) + o.id] = o.items.length;
+    B.melding = `✓ ${bkNaam(o)} klaar — ${st.goed} van ${o.items.length} meteen goed.`;
+  } else {
+    if (!sc[bkPre() + o.id]) sc[bkPre() + o.id] = 1;
+    B.melding = null;
+  }
+  bewaar();
+  let v = B.nu + 1;
+  while (v < B.oef.length && bkStand(B.oef[v]) === 2) v++;
+  bkStart(v);
+  teken(); window.scrollTo(0, 0);
+}
+
+/* een antwoord op de huidige vraag */
+function bkAntwoord(juist, antwoord) {
+  const B = S.bk, st = B.st, o = B.oef[B.nu], k = st.rij[0];
+  st.antwoord = antwoord == null ? WEET_NIET : antwoord;
+  st.keer = juist ? 'goed' : 'mis';
+  B.melding = null;
+  const eerste = !st.uitslag[k];
+  if (eerste) { st.uitslag[k] = juist ? 'goed' : 'mis'; if (juist) st.goed++; }
+  else if (juist && st.uitslag[k] === 'mis') st.uitslag[k] = 'herhaald';
+  /* overhoren telt mee voor wat je kent: eerst Arabisch → Nederlands, dan andersom */
+  if (o.soort === 'ovh' && eerste) {
+    const it = o.items[k], sc = scoreVan(), s = standVan(sc, it.id);
+    if (juist) {
+      if (it.r === 'a' && s === 0) zetStand(sc, it.id, 1);
+      if (it.r === 'n' && s === 1) { zetStand(sc, it.id, 2); S.gekend.add(it.id); }
+      if (it.r === 'n') hhErbij(it.id);
+    } else {
+      zetStand(sc, it.id, Math.max(0, s - 1));
+      sc['!' + it.id] = (sc['!' + it.id] || 0) + 1;
+      if (sc['!' + it.id] >= 2) S.moeilijk.add(it.id);
+    }
+    bewaar();
+  }
+  teken(); toonAntwoord();
+}
+/* volgende vraag; fout komt na twee à drie andere vragen terug */
+function bkVolgende(terug = true) {
+  const st = S.bk.st;
+  const k = st.rij.shift();
+  if (terug && st.keer === 'mis') {
+    st.rij.splice(Math.min(st.rij.length, 2 + Math.floor(Math.random() * 2)), 0, k);
+    st.tot++;
+  }
+  st.klaar++;
+  st.vraag = null; st.antwoord = null; st.keer = null; st.toon = false; st.hint = false;
+  if (!st.rij.length) { bkAf(true); return; }
+  teken(); naarVraag();
+}
+
+/* ---- de vraag bij een item ---- */
+function bkVraag(o, it) {
+  const L = les(S.les);
+  if (o.soort === 'ovh') {
+    const e = lem(it.id);
+    return it.r === 'a'
+      ? { kop: 'Wat betekent dit woord?', tekst: e.lemma, ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...afleiders(it.id, a => a.nl, 3)]), id: it.id }
+      : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: e.lemma, opties: meng([e.lemma, ...afleiders(it.id, a => a.lemma, 3)]), id: it.id };
+  }
+  if (o.soort === 'gat') return gatVraag(it.id) || bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
+  if (o.soort === 'ww') { const q = wwVraag(it.id); return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' }); }
+  if (o.soort === 'stam') return Object.assign({ optAr: true, ar: true }, stamVraag(it.id));
+  if (o.soort === 'begrip' && it.t === 'o') {
+    return { soort: 'volg', kop: 'Wat komt eerst?', zis: it.zis, volg: meng(it.zis), gekozen: [] };
+  }
+  if (o.soort === 'begrip' || o.soort === 'luister') {
+    const z = L.zinnen[it.zi];
+    const ander = [...new Set(meng(L.zinnen.filter((x, zi) => zi !== it.zi && zinBruikbaar(x, 2, 20)).map(x => x.nl)))].filter(t => t !== z.nl).slice(0, 2);
+    return { kop: o.soort === 'luister' ? 'Wat hoor je?' : 'Welke vertaling hoort bij deze zin?', zinAr: zinAr(z), zi: it.zi,
+             audio: o.soort === 'luister', optAr: false, goed: z.nl, opties: meng([z.nl, ...ander]), lang: true };
+  }
+  if (o.soort === 'verhaal') {
+    const q = L.vragen[it.i];
+    return { kop: 'Vraag over het verhaal', tekst: q.v, nl: q.nl, ar: true, optAr: true, goed: q.goed, opties: meng(q.opties.slice()), optNl: q.optNl, zinNr: q.zin, verhaal: true };
+  }
+  return null;
+}
+
+/* ---- wat je ziet na het antwoord ---- */
+function bkUitleg(o, v, juist) {
+  const kop = `<b class="${juist ? 'ok' : 'nok'}">${juist ? 'Goed' : S.bk.st.antwoord === WEET_NIET ? 'Het antwoord' : 'Niet goed'}</b> `;
+  if (v.e || v.id) {
+    const e = v.e || lem(v.id);
+    let h = kop + `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
+    if (o.soort === 'ww') {
+      const regels = [['الماضي', e.madi || e.lemma], ['المضارع', e.mudari], ['الأمر', e.amr], ['المصدر', e.masdar], ['اسم الفاعل', e.faail], ['اسم المفعول', e.mafool]].filter(r => r[1]);
+      return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('');
+    }
+    if (e.root) h += ` <span class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></span>`;
+    if (o.soort === 'ovh') {
+      const k = zinMet(v.id);
+      if (k) h += `<div class="voorbeeld"><div class="ar">${zinHtml(k, false)}</div>` + (k.z.nl ? `<div class="voorbeeld-nl">${esc(k.z.nl)}</div>` : '') + '</div>';
+    }
+    return h;
+  }
+  if (v.zinAr) return kop + (v.audio ? `<div class="voorbeeld"><div class="ar">${esc(v.zinAr)}</div></div>` : '') + `<div class="voorbeeld-nl">${esc(v.goed)}</div>`;
+  if (v.verhaal) return kop + (v.zinNr != null ? `<span class="klein">Het staat in zin ${v.zinNr + 1}.</span>` : '');
+  return kop;
+}
+
+/* ---- tekenen ---- */
+function bkStrook(B) {
+  const s = el('div', 'bk-strook');
+  B.oef.forEach((o, i) => {
+    const st = bkStand(o);
+    const k = el('button', 'bk-vak' + (i === B.nu ? ' nu' : st === 2 ? ' af' : st === 1 ? ' ov' : ''), i === B.nu ? String(i + 1) : st === 2 ? '✓' : st === 1 ? '↷' : String(i + 1));
+    k.title = bkNaam(o);
+    k.onclick = () => { bkStart(i); teken(); window.scrollTo(0, 0); };
+    s.appendChild(k);
+  });
+  return s;
+}
+function bkLijst(B, metUitslag) {
+  const ul = el('ul', 'bk-lijst'), sc = scoreVan(), pre = bkPre();
+  B.oef.forEach((o, i) => {
+    const st = bkStand(o);
+    const li = el('li');
+    li.appendChild(el('span', 'n' + (st === 2 ? ' af' : st === 1 ? ' ov' : ''), st === 2 ? '✓' : st === 1 ? '↷' : String(i + 1)));
+    li.appendChild(el('span', 't', `<b>${esc(bkNaam(o))}</b>` + (metUitslag ? '' : `<span>${esc(BK_OEF[o.soort].kort)}</span>`)));
+    let r = bkEenheid(o);
+    if (metUitslag && st === 2) r = `${sc['@g' + pre.slice(2) + o.id] || 0} van ${sc['@n' + pre.slice(2) + o.id] || o.items.length} meteen goed`;
+    if (st !== 2 && metUitslag) r = '<a>Nu doen</a>';
+    li.appendChild(el('span', 'r', r));
+    li.onclick = () => { bkStart(i); teken(); window.scrollTo(0, 0); };
+    ul.appendChild(li);
+  });
+  return ul;
+}
+function bkBalk(deel, tekst, kleur) {
+  const f = document.createDocumentFragment();
+  const b = el('div', 'bk-balk');
+  const i = el('b'); i.style.width = Math.round(deel * 100) + '%'; if (kleur) i.style.background = kleur;
+  b.appendChild(i); f.appendChild(b);
+  f.appendChild(el('div', 'bk-tel', tekst));
+  return f;
+}
+function bkExtra(blad) {
+  const a = el('div', 'bk-extra');
+  const f = el('button', 'knop zacht', 'Flitskaarten (extra)');
+  f.onclick = () => { S.bk.extra = 'flits'; S.flits = null; teken(); window.scrollTo(0, 0); };
+  a.appendChild(f);
+  const o = el('button', 'knop zacht', 'Opnieuw beginnen');
+  o.onclick = () => { const sc = scoreVan(); sc['@b'] = (sc['@b'] || 0) + 1; bewaar(); S.bk = null; teken(); window.scrollTo(0, 0); };
+  a.appendChild(o);
+  blad.appendChild(a);
+}
+
 function tekenOefening() {
   const blad = el('div', 'blad');
-  blad.appendChild(modiBalk());
-  const m = S.ovModus || 'ovh';
-  if (m === 'paren') tekenParen(blad);
-  else if (m === 'flits') tekenFlits(blad);
-  else if (m === 'zb') tekenZinnenBouwen(blad);
-  else if (m === 'ww') tekenVormVraag(blad, 'ww');
-  else if (m === 'stam') tekenVormVraag(blad, 'stam');
-  else if (m === 'gat') tekenVormVraag(blad, 'gat');
-  else tekenOverhoren(blad);
+  const B = bkHuidig();
+  if (B.extra === 'flits') {
+    const t = el('button', 'bk-terug', '← Terug naar het oefenboekje');
+    t.onclick = () => { B.extra = null; teken(); window.scrollTo(0, 0); };
+    blad.appendChild(t);
+    tekenFlits(blad);
+    return blad;
+  }
+  if (!B.oef.length) {
+    blad.appendChild(el('div', 'bk-kop', 'Oefenboekje'));
+    blad.appendChild(el('p', 'sub', 'In deze les staan te weinig woorden en zinnen om te oefenen.'));
+    blad.appendChild(volgendeKnop('Naar spreken →', 4));
+    return blad;
+  }
+  const gedaan = B.oef.filter(o => bkStand(o) === 2).length;
+
+  /* ---- begin: de inhoudsopgave ---- */
+  if (B.nu < 0) {
+    blad.appendChild(el('div', 'bk-kop', 'Oefenboekje'));
+    blad.appendChild(el('p', 'bk-sub', `${B.oef.length} oefeningen · van makkelijk naar moeilijk. ` +
+      (B.allesBekend ? 'Je kent alle woorden van deze les al; het boekje oefent tien woorden uit de les.'
+        : `Je oefent de ${B.woorden.length} ${B.woorden.length === 1 ? 'woord' : 'woorden'} die je nog niet kent.`)));
+    if (!S.gelezen.has(lesSleutel()) && !B.allesBekend)
+      blad.appendChild(el('p', 'bk-tip', 'Tip: lees eerst de tekst (stap 1) en tik de woorden aan die je niet kent. Dan oefent het boekje alleen die woorden.'));
+    blad.appendChild(bkBalk(gedaan / B.oef.length, `${gedaan} van ${B.oef.length} gedaan`));
+    blad.appendChild(bkLijst(B, false));
+    const eerste = B.oef.findIndex(o => bkStand(o) !== 2);
+    const a = el('div', 'acties');
+    const b = el('button', 'knop bk-breed', eerste < 0 ? 'Naar het overzicht' : (gedaan ? 'Verder met oefening ' : 'Begin met oefening ') + (eerste + 1));
+    b.onclick = () => { bkStart(eerste < 0 ? B.oef.length : eerste); teken(); window.scrollTo(0, 0); };
+    a.appendChild(b);
+    blad.appendChild(a);
+    bkExtra(blad);
+    return blad;
+  }
+
+  /* ---- einde ---- */
+  if (B.nu >= B.oef.length) {
+    const ov = B.oef.length - gedaan;
+    blad.appendChild(el('div', 'bk-kop', ov ? 'Einde van het oefenboekje' : 'Oefenboekje klaar!'));
+    blad.appendChild(el('p', 'bk-sub', `${gedaan} van ${B.oef.length} oefeningen gedaan` + (ov ? ` · ${ov} nog niet` : '')));
+    blad.appendChild(bkBalk(gedaan / B.oef.length, `${gedaan} van ${B.oef.length}`, 'var(--groen)'));
+    blad.appendChild(bkLijst(B, true));
+    blad.appendChild(volgendeKnop('Naar spreken →', 4));
+    blad.appendChild(el('p', 'bk-noot', 'Woorden die je vaker wilt zien, komen terug bij je moeilijke woorden.'));
+    bkExtra(blad);
+    return blad;
+  }
+
+  /* ---- een oefening ---- */
+  const o = B.oef[B.nu], st = B.st;
+  if (B.melding) blad.appendChild(el('div', 'bk-melding', esc(B.melding)));
+  blad.appendChild(bkStrook(B));
+  const tr = el('div', 'bk-titel');
+  tr.appendChild(el('b', null, `${B.nu + 1}. ${esc(bkNaam(o))}`));
+  tr.appendChild(el('span', null, `oefening ${B.nu + 1} van ${B.oef.length}`));
+  blad.appendChild(tr);
+  blad.appendChild(el('p', 'bk-opdr', esc(BK_OEF[o.soort].opdr)));
+  /* hoeveel foute vragen nog terugkomen (de huidige telt mee als die net fout ging) */
+  const wacht = st.rij.slice(1).filter(k => st.uitslag[k] === 'mis').length + (st.keer === 'mis' ? 1 : 0);
+  const nr = Math.min(st.klaar + 1, st.tot);
+  const eenheid = o.soort === 'paren' ? 'set' : o.soort === 'zb' ? 'zin' : 'vraag';
+  blad.appendChild(bkBalk(st.klaar / st.tot, `${eenheid} ${nr} van ${st.tot}` + (wacht ? ` · ${wacht} ${wacht === 1 ? 'komt' : 'komen'} terug` : '')));
+
+  const k = st.rij[0], it = o.items[k];
+  if (o.soort === 'paren') bkParen(blad, it);
+  else if (o.soort === 'zoek') bkZoek(blad, it);
+  else if (o.soort === 'zb') bkBouw(blad, it);
+  else {
+    if (!st.vraag) st.vraag = bkVraag(o, it);
+    if (st.vraag && st.vraag.soort === 'volg') bkVolg(blad, st.vraag);
+    else bkKeuzeKaart(blad, o, st.vraag);
+  }
+
+  const onder = el('div', 'bk-onder');
+  const ov = el('button', 'bk-over', 'Overslaan →');
+  ov.onclick = () => bkAf(false);
+  onder.appendChild(el('span'));
+  onder.appendChild(ov);
+  blad.appendChild(onder);
   return blad;
+}
+
+/* meerkeuzevraag (overhoren, open plek, vormen, begrijpen, luisteren, verhaal) */
+function bkKeuzeKaart(blad, o, v) {
+  const st = S.bk.st, klaar = st.antwoord != null;
+  const kaart = el('div', 'vraagkaart');
+  const kop = el('div', 'vraag-kop', esc(v.kop));
+  if (v.verhaal && v.nl) {
+    const t = el('button', 'bk-taal', st.nl ? 'AR | <b>NL</b>' : '<b>AR</b> | NL');
+    t.onclick = () => { st.nl = !st.nl; teken(); };
+    kop.appendChild(t);
+  }
+  kaart.appendChild(kop);
+  if (v.audio) {
+    const r = el('div', 'bk-speel');
+    const p = el('button', 'bk-play', '▶'); p.setAttribute('aria-label', 'Speel de zin');
+    p.onclick = () => BkGeluid.zin(v.zi, false);
+    const t = el('button', 'bk-traag', '0,7×'); t.setAttribute('aria-label', 'Langzamer');
+    t.onclick = () => BkGeluid.zin(v.zi, true);
+    r.appendChild(p); r.appendChild(t);
+    kaart.appendChild(r);
+    if (st.toon && !klaar) kaart.appendChild(el('div', 'vraag-zin ar', esc(v.zinAr)));
+  } else if (v.zin) {
+    kaart.appendChild(el('div', 'vraag-zin ar', zinHtml(v.zin, !klaar)));
+    if (v.zin.z.nl) kaart.appendChild(el('div', 'vraag-zin-nl', esc(v.zin.z.nl)));
+  } else if (v.zinAr) {
+    kaart.appendChild(el('div', 'vraag-zin ar', esc(v.zinAr)));
+  } else {
+    kaart.appendChild(el('div', 'vraag-tekst' + (v.ar ? ' ar' : ' nl-serif'), esc(st.nl && v.nl ? v.nl : v.tekst)));
+    if (v.sub) kaart.appendChild(el('div', 'vraag-sub', esc(v.sub)));
+  }
+  const opts = v.lang ? el('div', 'opties') : optiesDoos(v.opties, v.optAr);
+  v.opties.forEach((x, i) => {
+    const b = el('button', 'optie' + (v.optAr ? ' ar' : ''));
+    b.textContent = st.nl && v.optNl ? v.optNl[v.opties.indexOf(x)] || x : x;
+    if (klaar) { if (x === v.goed) b.classList.add('goed'); else if (x === st.antwoord) b.classList.add('mis'); b.disabled = true; }
+    b.onclick = () => bkAntwoord(x === v.goed, x);
+    opts.appendChild(b);
+  });
+  kaart.appendChild(opts);
+  if (!klaar) {
+    const wn = el('button', 'weet-niet', 'Weet ik niet');
+    wn.onclick = () => bkAntwoord(false, null);
+    kaart.appendChild(wn);
+    if (v.audio && !st.toon) {
+      const t = el('button', 'bk-hint', 'Lukt het niet? Toon de Arabische zin');
+      t.onclick = () => { st.toon = true; teken(); };
+      kaart.appendChild(t);
+    }
+    if (v.verhaal && v.zinNr != null) {
+      if (st.hint) {
+        const z = les(S.les).zinnen[v.zinNr];
+        kaart.appendChild(el('div', 'voorbeeld', `<div class="ar">${esc(zinAr(z))}</div>` + (st.nl && z.nl ? `<div class="voorbeeld-nl">${esc(z.nl)}</div>` : '')));
+      } else {
+        const t = el('button', 'bk-hint', 'Weet je het niet? Lees de zin uit de tekst nog eens');
+        t.onclick = () => { st.hint = true; teken(); };
+        kaart.appendChild(t);
+      }
+    }
+  } else kaart.appendChild(el('div', 'uitleg', bkUitleg(o, v, st.keer === 'goed')));
+  blad.appendChild(kaart);
+  if (klaar) {
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Volgende');
+    n.onclick = () => bkVolgende();
+    a.appendChild(vasteKnop(n));
+    blad.appendChild(a);
+  }
+}
+
+/* paren: één set van (hoogstens) vijf woorden; na de set door naar de volgende */
+function bkParen(blad, set) {
+  const st = S.bk.st;
+  if (!st.p || st.p.set !== set) st.p = { set, ar: meng(set), nl: meng(set), keus: {}, klaar: [], mis: null, fouten: 0 };
+  const P = st.p;
+  const vak = el('div', 'paren');
+  const kolom = (kant, lijst) => {
+    const c = el('div', 'paren-kol ' + kant);
+    for (const id of lijst) {
+      const af = P.klaar.includes(id);
+      const b = el('button', 'paar' + (kant === 'ar' ? ' ar' : '') + (af ? ' klaar' : '') +
+        (P.keus[kant] === id ? ' gekozen' : '') + (P.mis && P.mis[kant] === id ? ' mis' : ''), esc(kant === 'ar' ? lem(id).lemma : lem(id).nl));
+      b.disabled = af;
+      b.onclick = () => {
+        P.keus[kant] = P.keus[kant] === id ? null : id;
+        P.mis = null;
+        if (P.keus.ar && P.keus.nl) {
+          if (P.keus.ar === P.keus.nl) {
+            P.klaar.push(P.keus.ar);
+            if (set.every(x => P.klaar.includes(x))) {
+              setTimeout(() => {
+                if (S.bk.st !== st || st.p !== P) return;
+                st.keer = 'goed';
+                if (!st.uitslag[st.rij[0]]) { st.uitslag[st.rij[0]] = P.fouten ? 'mis' : 'goed'; if (!P.fouten) st.goed++; }
+                st.p = null;
+                bkVolgende(false);
+              }, 600);
+            }
+          } else {
+            P.fouten++;
+            P.mis = { ar: P.keus.ar, nl: P.keus.nl };
+            setTimeout(() => { if (st.p === P) { P.mis = null; teken(); } }, 700);
+          }
+          P.keus = {};
+        }
+        teken();
+      };
+      c.appendChild(b);
+    }
+    return c;
+  };
+  vak.appendChild(kolom('nl', P.nl));
+  vak.appendChild(kolom('ar', P.ar));
+  blad.appendChild(vak);
+}
+
+/* zoek het woord: tik in de zin het woord met deze betekenis */
+function bkZoek(blad, it) {
+  const st = S.bk.st, z = les(S.les).zinnen[it.zi], e = lem(it.id), klaar = st.antwoord != null;
+  const kaart = el('div', 'vraagkaart');
+  kaart.appendChild(el('div', 'vraag-kop', 'Waar staat dit woord?'));
+  kaart.appendChild(el('div', 'vraag-tekst nl-serif', esc(e.nl)));
+  const r = el('div', 'bk-zoekzin ar');
+  z.woorden.forEach((w, wi) => {
+    const b = el('button', 'bk-zw', esc(w.w));
+    if (klaar) {
+      if (wi === it.wi) b.classList.add('goed');
+      else if (String(wi) === String(st.antwoord)) b.classList.add('mis');
+      b.disabled = true;
+    }
+    b.onclick = () => bkAntwoord(w.ids.includes(it.id), String(wi));
+    r.appendChild(b);
+    r.appendChild(document.createTextNode(' '));
+  });
+  kaart.appendChild(r);
+  if (!klaar) {
+    const wn = el('button', 'weet-niet', 'Weet ik niet');
+    wn.onclick = () => bkAntwoord(false, null);
+    kaart.appendChild(wn);
+  } else {
+    const juist = st.keer === 'goed';
+    kaart.appendChild(el('div', 'uitleg', `<b class="${juist ? 'ok' : 'nok'}">${juist ? 'Goed!' : 'Hier staat het:'}</b> <span class="ar">${esc(z.woorden[it.wi].w)}</span> — ${esc(e.nl)}` +
+      (z.nl ? `<div class="voorbeeld-nl">${esc(z.nl)}</div>` : '')));
+  }
+  blad.appendChild(kaart);
+  if (klaar) {
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Volgende');
+    n.onclick = () => bkVolgende();
+    a.appendChild(vasteKnop(n));
+    blad.appendChild(a);
+  }
+}
+
+/* zinnen bouwen: tegels in de goede volgorde */
+function bkBouw(blad, it) {
+  const st = S.bk.st, z = les(S.les).zinnen[it.zi];
+  if (!st.b || st.b.zi !== it.zi || st.b.ronde !== st.klaar) {
+    let volg = meng([...z.woorden.keys()]);
+    for (let k = 0; k < 5 && volg.every((v, i) => z.woorden[v].w === z.woorden[i].w); k++) volg = meng(volg);
+    st.b = { zi: it.zi, ronde: st.klaar, volg, gelegd: [] };
+  }
+  const V = st.b, klaar = st.antwoord != null;
+  const kaart = el('div', 'vraagkaart');
+  kaart.appendChild(el('div', 'vraag-kop', 'Zet de woorden in de goede volgorde'));
+  kaart.appendChild(el('div', 'zb-nl', esc(z.nl)));
+  const regel = el('div', 'zb-regel' + (st.keer === 'goed' ? ' goed' : klaar ? ' mis' : ''));
+  V.gelegd.forEach((wi, pos) => {
+    const fout = klaar && st.keer !== 'goed' && z.woorden[wi].w !== z.woorden[pos].w;
+    const t = el('button', 'zb-tegel' + (fout ? ' f' : ''), esc(z.woorden[wi].w));
+    t.disabled = klaar;
+    t.onclick = () => { V.gelegd.splice(pos, 1); teken(); };
+    regel.appendChild(t);
+  });
+  kaart.appendChild(regel);
+  if (!klaar) {
+    const tg = el('div', 'zb-tegels');
+    for (const wi of V.volg) {
+      const weg = V.gelegd.includes(wi);
+      const t = el('button', 'zb-tegel' + (weg ? ' leeg' : ''), esc(z.woorden[wi].w));
+      t.disabled = weg;
+      t.onclick = () => { V.gelegd.push(wi); teken(); };
+      tg.appendChild(t);
+    }
+    kaart.appendChild(tg);
+  } else {
+    kaart.appendChild(el('div', 'uitleg', st.keer === 'goed' ? '<b class="ok">Goed!</b>'
+      : `<b class="nok">${st.antwoord === WEET_NIET ? 'Het antwoord' : 'Niet helemaal.'}</b> Zo is het goed:<div class="zb-goedzin">${esc(zinAr(z))}</div><div class="klein">Deze zin komt later nog een keer terug.</div>`));
+  }
+  blad.appendChild(kaart);
+  const a = el('div', 'acties');
+  if (!klaar) {
+    const vol = V.gelegd.length === z.woorden.length;
+    const c = el('button', 'knop' + (vol ? '' : ' zacht'), 'Controleer');
+    c.disabled = !vol;
+    c.onclick = () => bkAntwoord(V.gelegd.every((wi, pos) => z.woorden[wi].w === z.woorden[pos].w), 'z');
+    a.appendChild(c);
+    const w = el('button', 'knop zacht', 'Weet ik niet');
+    w.onclick = () => { V.gelegd = [...z.woorden.keys()]; bkAntwoord(false, null); };
+    a.appendChild(w);
+  } else {
+    const n = el('button', 'knop', 'Volgende');
+    n.onclick = () => { st.b = null; bkVolgende(); };
+    a.appendChild(vasteKnop(n));
+  }
+  blad.appendChild(a);
+}
+
+/* wat komt eerst: tik vier zinnen uit de tekst in de goede volgorde */
+function bkVolg(blad, v) {
+  const st = S.bk.st, L = les(S.les), klaar = st.antwoord != null;
+  const kaart = el('div', 'vraagkaart');
+  kaart.appendChild(el('div', 'vraag-kop', 'Wat komt eerst?'));
+  const lijst = el('div', 'bk-volg');
+  for (const zi of v.volg) {
+    const pos = v.gekozen.indexOf(zi);
+    const b = el('button', 'optie ar bk-volgzin' + (pos >= 0 ? ' gekozen' : ''));
+    b.innerHTML = (pos >= 0 ? `<span class="bk-nr">${pos + 1}</span>` : '') + esc(zinAr(L.zinnen[zi]));
+    if (klaar) {
+      b.disabled = true;
+      b.classList.add(v.zis.indexOf(zi) === pos ? 'goed' : 'mis');
+    }
+    b.onclick = () => {
+      if (pos >= 0 && pos === v.gekozen.length - 1) v.gekozen.pop();
+      else if (pos < 0) v.gekozen.push(zi);
+      if (v.gekozen.length === v.zis.length) { bkAntwoord(v.gekozen.every((x, i) => x === v.zis[i]), 'v'); return; }
+      teken();
+    };
+    lijst.appendChild(b);
+  }
+  kaart.appendChild(lijst);
+  if (!klaar) {
+    kaart.appendChild(el('p', 'bk-noot', 'Tik eerst de zin die als eerste komt, dan de tweede, enzovoort. Nog eens tikken op de laatste zet hem terug.'));
+    const wn = el('button', 'weet-niet', 'Weet ik niet');
+    wn.onclick = () => { v.gekozen = v.zis.slice(); bkAntwoord(false, null); };
+    kaart.appendChild(wn);
+  } else {
+    kaart.appendChild(el('div', 'uitleg', `<b class="${st.keer === 'goed' ? 'ok' : 'nok'}">${st.keer === 'goed' ? 'Goed!' : 'Zo is de volgorde:'}</b>` +
+      v.zis.map((zi, i) => `<div class="voorbeeld"><div class="ar">${i + 1}. ${esc(zinAr(L.zinnen[zi]))}</div><div class="voorbeeld-nl">${esc(L.zinnen[zi].nl)}</div></div>`).join('')));
+  }
+  blad.appendChild(kaart);
+  if (klaar) {
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Volgende');
+    n.onclick = () => bkVolgende();
+    a.appendChild(vasteKnop(n));
+    blad.appendChild(a);
+  }
 }
 
 function tekenOverhoren(blad) {
@@ -2957,7 +3623,7 @@ function tekenFlits(blad) {
     S.flits = { sleutel: rw.sleutel, woorden: rw.ids.slice(), stapel: meng(rw.ids), uitslag: {}, om: false };
   }
   const F = S.flits;
-  blad.appendChild(el('p', 'sub ov-uitleg', 'De woorden van je Overhoren-ronde. Bedenk de betekenis, draai de kaart om en zeg eerlijk of je het wist. Wat je niet wist, komt terug.'));
+  blad.appendChild(el('p', 'sub ov-uitleg', 'Bedenk de betekenis, draai de kaart om en zeg eerlijk of je het wist. Wat je niet wist, komt terug.'));
   blad.appendChild(stippenRij(F.woorden, F.uitslag, F.stapel, F.stapel.length ? `nog ${F.stapel.length}` : 'Klaar'));
   if (!F.stapel.length) {
     const wist = F.woorden.filter(i => F.uitslag[i] === 'goed').length;
@@ -3802,6 +4468,305 @@ function tekenIndex() {
   return blad;
 }
 
+/* ---------------- woorden herhalen ----------------
+   Gespreide herhaling over alle boeken heen. Een woord komt erin zodra je het
+   in het oefenboekje bij Overhoren (Nederlands → Arabisch) goed hebt.
+   Zes bakjes: na 1 dag, 3 dagen, 1 week, 2 weken, 1 maand en 2 maanden.
+   Goed = een bakje verder, fout = terug naar bakje 1 (morgen weer).
+   Na het zesde bakje (bakje 7) zit het woord in je geheugen en komt het niet
+   meer terug.
+   S.herh[id] = volgnummer·1e7 + bakje·1e6 + dag. Het volgnummer loopt alleen
+   op, dus bij samenvoegen (hoogste wint) blijft de laatste stand staan.
+   S.herhBron[id] = de les waar het woord vandaan kwam.
+   De ronde van vandaag (S.hh) is van dit apparaat; hij staat apart bewaard. */
+const HH_MAX = 30;
+const HH_DAGEN = [1, 3, 7, 14, 30, 60];          /* wachttijd ná bakje 1..6 */
+const hhVandaag = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+const hhLees = id => { const v = (S.herh || {})[id] || 0; return { seq: Math.floor(v / 1e7), bak: Math.floor(v / 1e6) % 10, dag: v % 1e6 }; };
+function hhZet(id, bak, dag) { S.herh[id] = (hhLees(id).seq + 1) * 1e7 + bak * 1e6 + dag; }
+function hhErbij(id) {
+  if (!S.herh) S.herh = {};
+  if (S.herh[id] || !lem(id)) return;
+  hhZet(id, 1, hhVandaag() + 1);
+  if (!S.herhBron) S.herhBron = {};
+  S.herhBron[id] = lesSleutel();
+}
+/* woorden die op of vóór `tot` aan de beurt zijn, de oudste eerst */
+function hhKlaar(tot = hhVandaag()) {
+  return Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && h.bak >= 1 && h.bak <= 6 && h.dag <= tot; })
+    .sort((a, b) => hhLees(a).dag - hhLees(b).dag);
+}
+/* hoeveel er vandaag nog openstaat: maximaal dertig per dag; is de ronde van
+   vandaag klaar, dan wacht de rest tot morgen */
+function hhTeDoen() {
+  const H = hhRonde();
+  if (H) return H.af ? 0 : H.rij.length;
+  return Math.min(HH_MAX, hhKlaar().length);
+}
+const hhOpDag = d => Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && h.bak <= 6 && h.dag === d; }).length;
+const hhIn = () => Object.keys(S.herh || {}).filter(id => lem(id) && hhLees(id).bak <= 6).length;
+const hhGeheugen = () => Object.keys(S.herh || {}).filter(id => lem(id) && hhLees(id).bak >= 7).length;
+const HH_PLEK = () => 'qirat.hh.' + (Opslag.gebruiker || 'los');
+function hhBewaar() { try { localStorage.setItem(HH_PLEK(), JSON.stringify(S.hh)); } catch (e) { /* geen opslag */ } }
+function hhWeg() { S.hh = null; try { localStorage.removeItem(HH_PLEK()); } catch (e) { /* laat maar */ } }
+function hhRonde() {
+  if (S.hh === undefined) { try { S.hh = JSON.parse(localStorage.getItem(HH_PLEK()) || 'null'); } catch (e) { S.hh = null; } }
+  const H = S.hh;
+  /* een ronde van een andere dag of met woorden die er niet meer zijn: weg */
+  if (H && (H.dag !== hhVandaag() || H.items.some(it => !lem(it.id) || !S.herh[it.id]))) hhWeg();
+  return S.hh;
+}
+function hhBegin(extra) {
+  const tot = hhVandaag() + (extra ? 1 : 0);
+  const ids = hhKlaar(tot).slice(0, HH_MAX);
+  if (!ids.length) { hhWeg(); return; }
+  /* de oudste dertig, maar in een willekeurige volgorde; twee kanten op door elkaar */
+  const items = meng(ids).map(id => ({ id, r: Math.random() < 0.5 ? 'a' : 'n' }));
+  S.hh = { dag: hhVandaag(), extra: !!extra, items, rij: items.map((_, k) => k), tot: items.length, klaar: 0, goed: 0,
+           uitslag: {}, vraag: null, antwoord: null, keer: null, af: false };
+  hhBewaar();
+}
+
+/* waar een woord vandaan komt: 'Qaṣaṣ an-Nabiyyīn, H6 les 8' */
+function hhBron(id) {
+  const k = (S.herhBron || {})[id] || ((lem(id).komt || [])[0]) || '';
+  const m = /^(.+)-(\d+)$/.exec(k);
+  if (!m) return '';
+  const b = S.index.boeken.find(x => x.id === m[1]);
+  if (!b) return '';
+  const r = reeksVan(b.id), nr = +m[2];
+  const naam = r && r.id === 'aby' ? 'Bayna yadayk, ' + b.ondertitel.toLowerCase()
+    : r && r.id === 'nash' ? 'Nāshiʾīn, ' + b.ondertitel.toLowerCase() : b.ondertitel;
+  const h = hoofdstukVan(nr, b.id);
+  return naam + ', ' + (h ? 'H' + h.nr + ' les ' + lesInHoofdstuk(nr, b.id) : 'les ' + nr);
+}
+/* foute keuzes: hetzelfde soort woord, eerst uit dezelfde les, dan hetzelfde boek, dan alles */
+function hhAfleiders(id, waarde, n) {
+  const e = lem(id), goed = waarde(e), uit = [];
+  const bron = (S.herhBron || {})[id] || ((e.komt || [])[0]) || '';
+  const boek = bron.replace(/-\d+$/, '');
+  const neem = ids => {
+    for (const x of meng(ids)) {
+      if (uit.length >= n) return;
+      const a = lem(x);
+      if (!a || x === id || a.cat !== e.cat || a.functie) continue;
+      const v = waarde(a);
+      if (!v || v === goed || uit.includes(v)) continue;
+      uit.push(v);
+    }
+  };
+  const alle = Object.keys(S.lemmas);
+  neem(alle.filter(x => (lem(x).komt || []).includes(bron)));
+  if (uit.length < n) neem(alle.filter(x => (lem(x).komt || []).some(s => s.startsWith(boek + '-'))));
+  if (uit.length < n) neem(alle);
+  return uit;
+}
+function hhVraag(it) {
+  const e = lem(it.id);
+  return it.r === 'a'
+    ? { kop: 'Wat betekent dit woord?', tekst: e.lemma, ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...hhAfleiders(it.id, a => a.nl, 3)]) }
+    : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: e.lemma, opties: meng([e.lemma, ...hhAfleiders(it.id, a => a.lemma, 3)]) };
+}
+function hhWanneer(d) {
+  return d <= 1 ? 'morgen' : d < 7 ? 'over ' + d + ' dagen' : d === 7 ? 'over 1 week' : d === 14 ? 'over 2 weken'
+    : d === 30 ? 'over 1 maand' : d === 60 ? 'over 2 maanden' : 'over ' + d + ' dagen';
+}
+function hhAntwoord(juist, antwoord) {
+  const H = S.hh, k = H.rij[0], it = H.items[k];
+  H.antwoord = antwoord == null ? WEET_NIET : antwoord;
+  H.keer = juist ? 'goed' : 'mis';
+  if (!H.uitslag[k]) {
+    /* alleen het eerste antwoord telt voor het bakje */
+    const h = hhLees(it.id), nu = hhVandaag();
+    if (juist) {
+      H.goed++;
+      const bak = Math.min(7, h.bak + 1);
+      hhZet(it.id, bak, bak >= 7 ? nu : nu + HH_DAGEN[bak - 1]);
+      H.uitslag[k] = 'goed';
+    } else {
+      hhZet(it.id, 1, nu + 1);
+      H.uitslag[k] = 'mis';
+    }
+    bewaar();
+  } else if (juist && H.uitslag[k] === 'mis') H.uitslag[k] = 'herhaald';
+  hhBewaar();
+  teken(); toonAntwoord();
+}
+function hhVolgende() {
+  const H = S.hh, k = H.rij.shift();
+  if (H.keer === 'mis') {
+    H.rij.splice(Math.min(H.rij.length, 2 + Math.floor(Math.random() * 2)), 0, k);
+    H.tot++;
+  }
+  H.klaar++;
+  H.vraag = null; H.antwoord = null; H.keer = null;
+  if (!H.rij.length) H.af = true;
+  hhBewaar();
+  teken(); if (H.af) window.scrollTo(0, 0); else naarVraag();
+}
+
+/* de knop in het menu */
+function hhKnop() {
+  const k = document.getElementById('btnHerhaal');
+  if (!k) return;
+  const n = hhTeDoen();
+  k.hidden = !Object.keys(S.herh || {}).length;
+  k.classList.toggle('vol', n > 0 && S.scherm !== 'herhaal');
+  k.classList.toggle('aan', S.scherm === 'herhaal');
+  k.innerHTML = '<span class="m">Woorden herhalen</span><span class="d">Herhalen</span>' + (n ? ` <i>${n}<span class="m"> vandaag</span></i>` : '');
+}
+/* de balk bovenaan je les (bij Lezen en in de inhoud van het oefenboekje) */
+function hhBand() {
+  const m = document.getElementById('main');
+  const n = hhTeDoen(), H = hhRonde();
+  const bezig = H && !H.af && H.klaar > 0;
+  if (!m || (!n && !bezig) || S.scherm !== 'les' || m.querySelector('.hh-band')) return;
+  if (!(S.stap === 0 || (S.stap === 2 && S.bk && S.bk.nu < 0 && !S.bk.extra))) return;
+  if (document.body.classList.contains('prent-vol')) return;
+  const nog = bezig ? H.rij.length : n;
+  const d = el('button', 'hh-band', bezig
+    ? `<span>Je was bezig met herhalen: <b>nog ${nog} ${nog === 1 ? 'vraag' : 'vragen'}</b></span><span class="k">Verder</span>`
+    : `<span><b>${n} ${n === 1 ? 'woord' : 'woorden'}</b> om vandaag te herhalen · ±${Math.max(1, Math.round(n / 5))} min</span><span class="k">Herhalen</span>`);
+  d.onclick = () => { Stem.stop(); Opname.stop(); S.scherm = 'herhaal'; teken(); window.scrollTo(0, 0); };
+  m.insertBefore(d, m.firstChild);
+}
+
+/* de komende zeven dagen als staafjes */
+function hhWeek(blad) {
+  const nu = hhVandaag(), dagen = [1, 2, 3, 4, 5, 6, 7].map(i => ({ d: nu + i, n: hhOpDag(nu + i) }));
+  /* wat vandaag nog openstaat, schuift door naar morgen */
+  dagen[0].n += Math.max(0, hhKlaar().length);
+  const max = Math.max(1, ...dagen.map(x => Math.min(HH_MAX, x.n)));
+  const NAAM = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+  blad.appendChild(el('div', 'hh-wk', '<b>De komende week</b>'));
+  const w = el('div', 'hh-week'), t = el('div', 'hh-dag');
+  for (const x of dagen) {
+    const b = el('div'); b.style.height = Math.max(3, Math.round(Math.min(HH_MAX, x.n) / max * 100)) + '%';
+    if (!x.n) b.className = 'nul';
+    w.appendChild(b);
+    const dag = new Date(x.d * 864e5);
+    t.appendChild(el('span', null, `${NAAM[dag.getUTCDay()]}<br><b>${x.n}</b>`));
+  }
+  blad.appendChild(w); blad.appendChild(t);
+}
+function hhStat(blad, cijfers) {
+  const s = el('div', 'hh-stat');
+  for (const [n, t] of cijfers) s.appendChild(el('div', null, `<b>${n}</b><span>${t}</span>`));
+  blad.appendChild(s);
+}
+function hhTerugKnop(blad, tekst) {
+  const a = el('div', 'acties');
+  const b = el('button', 'knop bk-breed', tekst);
+  b.onclick = () => { S.scherm = 'les'; teken(); window.scrollTo(0, 0); };
+  a.appendChild(b);
+  blad.appendChild(a);
+}
+
+function tekenHerhaal() {
+  const blad = el('div', 'blad hh');
+  let H = hhRonde();
+  if (!H && hhTeDoen()) { hhBegin(false); H = S.hh; }
+
+  /* ---- niets (meer) te doen ---- */
+  if (!H) {
+    blad.appendChild(el('div', 'bk-kop', 'Woorden herhalen'));
+    if (!hhIn() && !hhGeheugen()) {
+      blad.appendChild(el('p', 'bk-sub', 'Hier herhaal je woorden op het juiste moment, zodat je ze niet meer vergeet. ' +
+        'Een woord komt erin zodra je het in het oefenboekje bij Overhoren goed hebt.'));
+      hhTerugKnop(blad, 'Terug naar je les');
+      return blad;
+    }
+    blad.appendChild(el('p', 'bk-sub', 'Voor vandaag is er niets meer te herhalen.'));
+    hhStat(blad, [[hhOpDag(hhVandaag() + 1), 'morgen'], [hhIn(), 'woorden in je herhaling'], [hhGeheugen(), 'in je geheugen']]);
+    hhWeek(blad);
+    hhTerugKnop(blad, 'Terug naar je les');
+    if (hhKlaar(hhVandaag() + 1).length) hhExtraLink(blad);
+    return blad;
+  }
+
+  /* ---- klaar ---- */
+  if (H.af) {
+    const terug = hhOpDag(hhVandaag() + 1);
+    blad.appendChild(el('div', 'bk-kop', H.extra ? 'Klaar!' : 'Klaar voor vandaag!'));
+    blad.appendChild(el('p', 'bk-sub', `Je hebt ${H.items.length} ${H.items.length === 1 ? 'woord' : 'woorden'} herhaald.`));
+    hhStat(blad, [[H.goed, 'meteen goed'], [terug, 'morgen terug'], [hhIn(), 'woorden in je herhaling']]);
+    if (hhGeheugen()) blad.appendChild(el('p', 'bk-noot', `${hhGeheugen()} ${hhGeheugen() === 1 ? 'woord zit' : 'woorden zitten'} al in je geheugen: die komen niet meer terug.`));
+    hhWeek(blad);
+    hhTerugKnop(blad, 'Terug naar je les');
+    if (hhKlaar(hhVandaag() + 1).length) hhExtraLink(blad);
+    return blad;
+  }
+
+  /* ---- een vraag ---- */
+  const tr = el('div', 'bk-titel');
+  tr.appendChild(el('b', null, 'Woorden herhalen'));
+  tr.appendChild(el('span', null, H.extra ? 'extra' : 'vandaag'));
+  blad.appendChild(tr);
+  const wacht = H.rij.slice(1).filter(k => H.uitslag[k] === 'mis').length + (H.keer === 'mis' ? 1 : 0);
+  blad.appendChild(bkBalk(H.klaar / H.tot, `vraag ${Math.min(H.klaar + 1, H.tot)} van ${H.tot}` +
+    (wacht ? ` · ${wacht} ${wacht === 1 ? 'komt' : 'komen'} terug` : '')));
+  const k = H.rij[0], it = H.items[k];
+  if (!H.vraag) { H.vraag = hhVraag(it); hhBewaar(); }
+  const v = H.vraag, klaar = H.antwoord != null;
+  const kaart = el('div', 'vraagkaart');
+  kaart.appendChild(el('div', 'vraag-kop', esc(v.kop)));
+  kaart.appendChild(el('div', 'vraag-tekst' + (v.ar ? ' ar' : ' nl-serif'), esc(v.tekst)));
+  const h = hhLees(it.id), bron = hhBron(it.id);
+  if (!klaar) {
+    const keer = h.bak <= 1 ? 'eerste keer herhalen' : h.bak + 'e keer herhalen';
+    kaart.appendChild(el('div', 'hh-bron', (bron ? 'uit ' + esc(bron) + ' · ' : '') + keer));
+  }
+  const opts = optiesDoos(v.opties, v.optAr);
+  v.opties.forEach(x => {
+    const b = el('button', 'optie' + (v.optAr ? ' ar' : ''));
+    b.textContent = x;
+    if (klaar) { if (x === v.goed) b.classList.add('goed'); else if (x === H.antwoord) b.classList.add('mis'); b.disabled = true; }
+    b.onclick = () => hhAntwoord(x === v.goed, x);
+    opts.appendChild(b);
+  });
+  kaart.appendChild(opts);
+  if (!klaar) {
+    const wn = el('button', 'weet-niet', 'Weet ik niet');
+    wn.onclick = () => hhAntwoord(false, null);
+    kaart.appendChild(wn);
+  } else {
+    const e = lem(it.id), goed = H.keer === 'goed';
+    let u = `<b class="${goed ? 'ok' : 'nok'}">${goed ? 'Goed' : H.antwoord === WEET_NIET ? 'Het antwoord' : 'Niet goed'}</b> ` +
+      `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
+    if (bron) u += `<div class="klein">uit ${esc(bron)}</div>`;
+    /* het eerste antwoord heeft het bakje al verzet: laat zien waar het nu staat */
+    const bak = Math.min(6, h.bak);
+    u += '<div class="hh-dozen">' + [1, 2, 3, 4, 5, 6].map(i => `<i${i <= (h.bak >= 7 ? 6 : bak) ? ' class="v"' : ''}></i>`).join('') + '</div>';
+    if (H.uitslag[k] === 'mis' || H.uitslag[k] === 'herhaald')
+      u += `<span class="klein">${goed ? 'Nu wel goed. ' : ''}Je ziet dit woord <b>morgen</b> weer` + (goed ? '.' : ', en straks nog een keer.') + '</span>';
+    else if (h.bak >= 7) u += '<span class="klein">Dit woord zit nu in je geheugen: het komt niet meer terug.</span>';
+    else u += `<span class="klein">Je ziet dit woord weer <b>${hhWanneer(h.dag - hhVandaag())}</b>.</span>`;
+    kaart.appendChild(el('div', 'uitleg', u));
+  }
+  blad.appendChild(kaart);
+  if (klaar) {
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Volgende');
+    n.onclick = hhVolgende;
+    a.appendChild(vasteKnop(n));
+    blad.appendChild(a);
+  }
+  const onder = el('div', 'bk-onder');
+  onder.appendChild(el('span'));
+  const st = el('button', 'bk-over', 'Stoppen, later verder');
+  st.onclick = () => { S.scherm = 'les'; teken(); window.scrollTo(0, 0); };
+  onder.appendChild(st);
+  blad.appendChild(onder);
+  return blad;
+}
+function hhExtraLink(blad) {
+  const p = el('p', 'bk-noot hh-meer', 'Wil je nog meer? ');
+  const a = el('button', 'hh-link', 'Herhaal ook de woorden van morgen');
+  a.onclick = () => { hhBegin(true); teken(); window.scrollTo(0, 0); };
+  p.appendChild(a);
+  blad.appendChild(p);
+}
+
 /* ---------------- schermen ---------------- */
 /* ---------------- waar je precies was ----------------
    Per apparaat (niet online): het scherm, de oefening en hoe ver je daarin
@@ -3809,7 +4774,7 @@ function tekenIndex() {
    beneden was gescrold. Bij het openen kom je daar precies terug, zolang je
    in dezelfde les bent. */
 const PLEK = () => 'qirat.plek.' + (Opslag.gebruiker || 'los');
-const PLEK_VELDEN = ['ovModus', 'ov', 'paren', 'flits', 'zb', 'vv', 'losRonde', 'zin', 'open', 'klaar',
+const PLEK_VELDEN = ['ovModus', 'bk', 'ov', 'paren', 'flits', 'zb', 'vv', 'losRonde', 'zin', 'open', 'klaar',
                      'oefenIdx', 'vraag', 'antwoord', 'wTab', 'wFilter'];
 let plekKlaar = false, plekTijd = null;
 function bewaarPlek() {
@@ -3831,7 +4796,7 @@ function herstelPlek() {
   try { p = JSON.parse(localStorage.getItem(PLEK()) || 'null'); } catch (e) { p = null; }
   if (!p) return null;
   if (p.wi) Object.assign(S.wi, p.wi);
-  if (['lijst', 'reeks', 'boek'].includes(p.scherm)) { S.scherm = p.scherm; S.reeks = p.reeks; S.hfd = p.hfd; }
+  if (['lijst', 'reeks', 'boek', 'herhaal'].includes(p.scherm)) { S.scherm = p.scherm; S.reeks = p.reeks; S.hfd = p.hfd; }
   if (p.boek !== S.boek || p.les !== S.les) return S.scherm !== 'les' ? p.y || 0 : null;
   if (typeof p.stap === 'number' && p.stap >= 0 && p.stap <= 5) S.stap = p.stap;
   for (const v of PLEK_VELDEN) if (p[v] !== undefined && p[v] !== null) S[v] = p[v];
@@ -3862,6 +4827,8 @@ function teken() {
   if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
   if (S.scherm === 'boek') { m.appendChild(tekenOverzicht()); return; }
   if (S.scherm === 'reeks') { m.appendChild(tekenReeks()); return; }
+  if (S.scherm === 'herhaal') { m.appendChild(tekenHerhaal()); return; }
+  queueMicrotask(hhBand);
 
   const L = les(S.les);
   const sp = splitsLes(S.les);
@@ -4059,6 +5026,11 @@ document.getElementById('btnOverzicht').onclick = () => {
   S.scherm = S.scherm === 'boek' ? 'les' : 'boek'; S.hfd = null;
   teken(); window.scrollTo(0, 0);
 };
+document.getElementById('btnHerhaal').onclick = () => {
+  Stem.stop(); Opname.stop();
+  S.scherm = S.scherm === 'herhaal' ? 'les' : 'herhaal';
+  teken(); window.scrollTo(0, 0);
+};
 document.getElementById('btnIndex').onclick = () => {
   S.scherm = S.scherm === 'lijst' ? 'les' : 'lijst';
   teken(); window.scrollTo(0, 0);
@@ -4085,7 +5057,7 @@ document.getElementById('btnWis').onclick = async () => {
       (Wolk.klaar ? '\n\nOok online, en dus op al je apparaten.' : ''))) return;
   localStorage.removeItem(Opslag.sleutel());
   S.gekend = new Set(); S.afgerond = new Set(); S.moeilijk = new Set();
-  S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {};
+  S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
   S.ov = null; S.paren = null; S.flits = null; S.zb = null; S.vv = {};
   /* het moment van wissen bewaren: andere apparaten met oude voortgang zien
      zo dat die weg moet, in plaats van hem terug te zetten */
@@ -4116,7 +5088,7 @@ if (document.getElementById('btnPrentDicht')) document.getElementById('btnPrentD
 document.getElementById('btnStap').onclick = () => wisselMenu('stap-open');
 /* een keuze in het menu maken sluit het; zoom en donker niet, die probeer je vaak een paar keer */
 ['lesKies', 'boekKies'].forEach(id => document.getElementById(id).addEventListener('change', sluitMenus));
-['btnIndex', 'btnWie', 'btnOverzicht'].forEach(id => document.getElementById(id).addEventListener('click', sluitMenus));
+['btnIndex', 'btnWie', 'btnOverzicht', 'btnHerhaal'].forEach(id => document.getElementById(id).addEventListener('click', sluitMenus));
 /* tik je in de tekst, dan gaat wat openstaat dicht */
 document.getElementById('main').addEventListener('click', sluitMenus);
 

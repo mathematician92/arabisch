@@ -672,6 +672,51 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .optie[disabled]{cursor:default}
 .uitleg{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
 /* ---------- overhoren: rondes en extra oefeningen ---------- */
+/* ---- oefenboekje ---- */
+.bk-kop{font-size:21px;font-weight:700;margin:2px 0 4px}
+.bk-sub{color:var(--ink-2);font-size:14.5px;line-height:1.5;margin:0 0 14px}
+.bk-strook{display:flex;gap:5px;margin:0 0 8px}
+.bk-vak{flex:1 1 0;min-width:0;height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink-2);
+  font:600 13px/1 'IBM Plex Sans',system-ui,sans-serif;padding:0;cursor:pointer}
+.bk-vak.af{background:var(--groen);border-color:var(--groen);color:#fff}
+.bk-vak.ov{border-style:dashed;background:var(--paper)}
+.bk-vak.nu{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.bk-titel{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:12px 0 2px}
+.bk-titel b{font-size:17px}.bk-titel span{font-size:13px;color:var(--ink-2);white-space:nowrap}
+.bk-opdr{font-size:14px;color:var(--ink-2);margin:0 0 12px;line-height:1.45}
+.bk-balk{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0 4px}
+.bk-balk b{display:block;height:100%;background:var(--rubric);transition:width .3s}
+.bk-tel{font-size:13px;color:var(--ink-2);margin-bottom:14px}
+.bk-lijst{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
+.bk-lijst li{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.bk-lijst .n{width:30px;height:30px;flex:0 0 30px;border-radius:8px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px}
+.bk-lijst .n.af{background:var(--groen);border-color:var(--groen);color:#fff}.bk-lijst .n.ov{border-style:dashed}
+.bk-lijst .t{flex:1;min-width:0}.bk-lijst .t b{display:block;font-size:15px}.bk-lijst .t span{font-size:13px;color:var(--ink-2)}
+.bk-lijst .r{font-size:13px;color:var(--ink-2);text-align:right}.bk-lijst .r a{color:var(--rubric);text-decoration:underline}
+.knop.bk-breed{width:100%}
+.bk-extra{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.bk-extra .knop{font-size:13.5px;padding:7px 12px}
+.bk-tip{font-size:13.5px;line-height:1.45;background:var(--merk-vlak);border-radius:8px;padding:8px 12px;margin:0 0 14px}
+.bk-noot{font-size:13px;color:var(--ink-2);margin:10px 0 0;line-height:1.45}
+.bk-onder{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.bk-over,.bk-terug,.bk-hint{background:none;border:0;padding:6px 0;font:inherit;font-size:14.5px;color:var(--ink-2);
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bk-terug{margin-bottom:10px}
+.bk-hint{display:block;margin-top:10px;font-size:13.5px}
+.bk-melding{background:color-mix(in srgb, var(--groen) 14%, var(--card));color:var(--ink);border-radius:8px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}
+.bk-taal{float:right;letter-spacing:0;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--ink);background:var(--card);text-transform:none;cursor:pointer}
+.bk-speel{display:flex;justify-content:center;align-items:center;gap:14px;margin:10px 0 18px}
+.bk-play{width:76px;height:76px;border-radius:50%;border:0;background:var(--ink);color:var(--card);font-size:30px;cursor:pointer}
+.bk-traag{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
+.bk-zoekzin{font-family:'Scheherazade New',serif;direction:rtl;text-align:right;font-size:clamp(26px,7vw,32px);line-height:2.1;margin:6px 0 4px}
+.bk-zw{font:inherit;background:none;border:0;border-bottom:2px dotted var(--line);border-radius:6px;padding:0 3px;color:var(--ink);cursor:pointer}
+.bk-zw.goed{background:var(--merk-vlak);outline:2px solid var(--groen);border-bottom-color:transparent}
+.bk-zw.mis{outline:2px solid var(--rubric);border-bottom-color:transparent}
+.bk-volg{display:grid;gap:10px;margin-top:6px}
+.bk-volgzin{text-align:right;position:relative}
+.bk-volgzin.gekozen{border-color:var(--ink)}
+.bk-nr{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--card);
+  font:600 13px/1 'IBM Plex Sans',system-ui,sans-serif;margin-left:8px;vertical-align:middle}
 .ov-modi{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}
 /* Volgende: op de computer gewoon in de rij knoppen, op de telefoon vast onderaan */
 .vast-balk{display:contents}
@@ -865,6 +910,37 @@ body.donker .ov-les.af{background:#4d5a44;border-color:#4d5a44}
   .kol .kaart:last-of-type{margin-bottom:2px}
 }
 
+/* ---------- woorden herhalen ---------- */
+.herh-knop i{font-style:normal;font-size:11.5px;font-weight:600;background:var(--rubric);color:#fff;border-radius:99px;padding:1px 8px;margin-left:4px}
+.herh-knop.vol{color:var(--rubric);border-color:var(--rubric)}
+.herh-knop .m{display:none}
+.hh-band{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--ink);
+  background:color-mix(in srgb,var(--rubric) 9%,var(--card));border:1px solid color-mix(in srgb,var(--rubric) 35%,var(--line));
+  border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.4;cursor:pointer}
+.hh-band b{color:var(--rubric)}
+.hh-band .k{background:var(--rubric);color:#fff;border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+.hh-bron{font-size:12.5px;color:var(--ink-2);margin:-4px 0 12px}
+.hh-dozen{display:flex;gap:4px;margin:10px 0 8px;max-width:320px}
+.hh-dozen i{flex:1;height:6px;border-radius:3px;background:var(--line)}.hh-dozen i.v{background:var(--groen)}
+.hh .uitleg .klein{display:block;margin-top:2px}
+.hh-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 18px}
+.hh-stat div{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center}
+.hh-stat b{display:block;font-size:22px}.hh-stat span{font-size:12.5px;color:var(--ink-2);line-height:1.3;display:block}
+.hh-wk{font-size:15px;margin:4px 0 6px}
+.hh-week{display:flex;gap:6px;align-items:flex-end;height:64px}
+.hh-week div{flex:1;background:color-mix(in srgb,var(--rubric) 55%,var(--card));border-radius:4px 4px 0 0}
+.hh-week div.nul{background:var(--line)}
+.hh-dag{display:flex;gap:6px;font-size:11.5px;color:var(--ink-2);margin:4px 0 8px;line-height:1.35}
+.hh-dag span{flex:1;text-align:center}.hh-dag b{color:var(--ink);font-weight:600}
+.hh-meer{text-align:center}
+.hh-link{background:none;border:0;padding:0;font:inherit;color:var(--rubric);text-decoration:underline;cursor:pointer}
+@media(max-width:699px){
+  header .hwrap .knop-groep .herh-knop{flex:1 1 100%;height:46px;font-size:15px;font-weight:600}
+  header .hwrap .knop-groep .herh-knop.vol{background:var(--rubric);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+  header .hwrap .knop-groep .herh-knop.vol i{background:#fff;color:var(--rubric);font-size:13px;padding:2px 10px}
+  header .hwrap .knop-groep .herh-knop[hidden]{display:none}
+  .herh-knop .m{display:inline}.herh-knop .d{display:none}
+}
 /* ---------- mijn woorden ---------- */
 .kop-knop{
   font-size:12.5px;color:var(--ink-2);border:1px solid var(--line);border-radius:var(--r);
@@ -1121,6 +1197,7 @@ button.pil-ev{cursor:pointer;border-color:var(--carry)}
       <button class="kop-knop wie-knop" id="btnWie" hidden></button>
       <button class="kop-knop lees-knop" id="btnLees" hidden aria-label="Voorlezen" aria-expanded="false">&#128264; Voorlezen</button>
       <button class="kop-knop zicht-knop" id="btnZicht" hidden></button>
+      <button class="kop-knop herh-knop" id="btnHerhaal" hidden>Woorden herhalen</button>
       <button class="kop-knop" id="btnOverzicht">Overzicht</button>
       <button class="kop-knop" id="btnIndex">Mijn woorden</button>
       <div class="weergave">
