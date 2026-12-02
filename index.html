@@ -1013,8 +1013,7 @@ body.donker .wn-ism{--wk:var(--ink)}body.donker .wn-fil{--wk:#E07A86}body.donker
   .wi-blad .wi-balk.zoek-dicht+.wi-neu{margin-top:-14px;border-radius:16px 16px 0 0}
   body[data-scherm=lijst] .mob-titel{flex:none!important;font-size:17px}
   body[data-scherm=lijst] .mob-extra{flex:1 1 auto!important;justify-content:flex-end}
-  .mob-extra .wi-tg-kop{gap:5px;font-size:12px}
-  .mob-extra .mob-boek{flex:0 1 auto;max-width:none!important;padding:0 24px 0 10px}
+    .mob-extra .mob-boek{flex:0 1 auto;max-width:none!important;padding:0 24px 0 10px}
   .mob-extra .mob-boek::after{right:10px}
   .mob-zoek{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:34px;border:1px solid var(--line);
     border-radius:17px;background:var(--card);color:var(--ink)}
@@ -1024,15 +1023,24 @@ body.donker .wn-ism{--wk:var(--ink)}body.donker .wn-fil{--wk:#E07A86}body.donker
   body[data-scherm=lijst] .mobbalk{justify-content:space-between}
   .wi-neu{margin-left:-12px!important;margin-right:-12px!important}
   body:not(.prent-vol)[data-scherm=lijst] header .mobbalk .mob-extra:not([hidden]){gap:6px}
-  .wi-tg-kop{gap:6px;font-size:12.5px;color:var(--ink-2)}
-  .wi-tg-kop .wi-schak{width:36px;height:22px}.wi-tg-kop .wi-schak::after{width:16px;height:16px}
-  .wi-tg-kop .wi-schak[aria-checked="true"]::after{transform:translateX(14px)}
+  .wi-schak-a{position:relative;flex:none;width:70px;height:28px;border-radius:14px;border:0;background:#CDD2D9;color:#4B5563;
+    font:700 11px/1 'IBM Plex Sans',system-ui,sans-serif;display:flex;align-items:center;padding:0 0 0 27px;transition:background .2s,padding .2s}
+  body.donker .wi-schak-a{background:#3A424D;color:#C9D0D8}
+  .wi-schak-a i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+  .wi-schak-a[aria-checked="true"]{background:var(--rubric);color:#fff;padding-left:9px}
+  .wi-schak-a[aria-checked="true"] i{left:45px}
+  @media(max-width:340px){
+    body:not(.prent-vol)[data-scherm=lijst] header .mobbalk .mob-extra:not([hidden]){gap:4px}
+    .mob-zoek{width:32px}
+    .wi-schak-a{width:64px;font-size:10px;padding-left:27px}.wi-schak-a[aria-checked="true"]{padding-left:5px}.wi-schak-a[aria-checked="true"] i{left:39px}
+    body[data-scherm=lijst] .mob-titel .wi-tel{margin-left:4px;min-width:22px;padding:0 5px}
+  }
   body:not(.prent-vol) header .mobbalk .mob-extra:not([hidden]){display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
   .mob-boek{position:relative;display:flex;align-items:center;max-width:36vw;min-width:0;height:34px;border:1px solid var(--line);border-radius:17px;
     background:var(--card);color:var(--ink);font:500 13px 'IBM Plex Sans',system-ui,sans-serif;padding:0 28px 0 12px}
   .mob-boek>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .mob-boek::after{content:'';position:absolute;right:12px;top:13px;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
-  @media(max-width:360px){.wi-tg-kop>span{display:none}body[data-scherm=lijst] .mob-titel{font-size:15px;letter-spacing:0}.mob-boek{max-width:31vw;font-size:12.5px;padding:0 24px 0 10px}.mob-boek::after{right:10px}}
+  @media(max-width:360px){body[data-scherm=lijst] .mob-titel{font-size:15px;letter-spacing:0}.mob-boek{max-width:31vw;font-size:12.5px;padding:0 24px 0 10px}.mob-boek::after{right:10px}}
   .mob-boek-kies{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 }
 /* De letterbalk blijft onder de kop hangen en schuift zijwaarts in plaats van

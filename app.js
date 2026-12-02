@@ -4432,7 +4432,12 @@ function tekenIndex() {
     ZoekOpen = true; teken();
     const nw = document.querySelector('.wi-balk input'); if (nw) nw.focus();
   };
-  const tgKop = [zk, maakTg('Wortel', 'wi-tg-kop')];
+  /* schakelaar met het woord erin (ontwerp A) */
+  const sa = el('button', 'wi-schak-a', '<i></i><span>Wortel</span>');
+  sa.setAttribute('role', 'switch'); sa.setAttribute('aria-checked', String(wi.op === 'wortel'));
+  sa.setAttribute('aria-label', 'Op wortel');
+  sa.onclick = () => { wi.op = wi.op === 'wortel' ? 'woord' : 'wortel'; teken(); };
+  const tgKop = [zk, sa];
 
   /* ---- de knoppenbalk ---- */
   const balk = el('div', 'wi-balk' + (zoekOpen ? '' : ' zoek-dicht'));
