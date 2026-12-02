@@ -1487,7 +1487,29 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
   if (titel && !vl) {
     const tt = el('div', 'tekst-titel');
     tt.dir = 'auto';
-    tt.textContent = titel;
+    /* v147: de titel bestaat uit woorden die je kunt aantikken en die bij een
+       opname meekleuren (sleutel 't.<n>'); de id's staan in data/titels.json */
+    const tw = (Titels.van(lesSleutel()) || []);
+    const delen = titel.split(/\s+/).filter(Boolean);
+    if (tw.length === delen.length && titel === lesKern((les(S.les) || {}).titel)) {
+      const pseudo = { woorden: tw.map(([w, ids]) => ({ w, ids: ids || [] })) };
+      tw.forEach(([w, ids], i) => {
+        const s = el('span', ids ? 'w' + (markeer && ids.some(x => S.geklikt.has(x)) ? ' onbekend' : '') : 'tw-los', esc(w));
+        s.dataset.k = 't.' + i;
+        if (ids) s.onclick = () => {
+          if (markeer) {
+            const nu = ids.some(x => S.geklikt.has(x));
+            ids.forEach(x => nu ? S.geklikt.delete(x) : S.geklikt.add(x));
+            bewaar(); teken();
+            if (!nu) toonWoord(ids, pseudo, i, null, null);
+            return;
+          }
+          toonWoord(ids, pseudo, i, null, s);
+        };
+        tt.appendChild(s);
+        if (i < tw.length - 1) tt.appendChild(document.createTextNode(' '));
+      });
+    } else tt.textContent = titel;
     t.insertBefore(tt, t.firstChild);
   }
   /* Voorlezen: de bediening zit in de kop (knop 🔊, klapt uit). Hier alleen
@@ -1879,6 +1901,15 @@ function tekenLeesPaneel() {
    tijden per woord (<boek>-<les>.json: {"zin.woord": [begin, eind]}). Welke
    lessen een opname hebben staat in data/audio/lijst.json. Zonder die
    bestanden (of in het losse html-bestand) verschijnt er niets. */
+/* v147: woorden van de lestitels met hun id's (data/titels.json) */
+const Titels = {
+  d: null,
+  van(k) { return this.d && this.d[k]; },
+  async laad() {
+    if (this.d || window.__DATA__) return;
+    try { const r = await fetch('data/titels.json'); if (r.ok) { this.d = await r.json(); teken(); } } catch (e) { /* zonder: gewone titel */ }
+  },
+};
 const Opname = {
   lijst: null, tijden: {}, au: null, sleutel: null, nu: null, bezig: false, tempo: 1,
   async laadLijst() {
@@ -1971,7 +2002,7 @@ const Opname = {
     if (!(await this.klaarZetten(k))) return;
     const T = this.tijden[k], ks = this.volgorde(k);
     const t = this.au.currentTime;
-    const zinVan = x => +x.split('.')[0];
+    const zinVan = x => x.startsWith('t.') ? -1 : +x.split('.')[0];
     /* begin van elke zin */
     const begins = [];
     ks.forEach(x => { if (!begins.length || zinVan(begins[begins.length - 1]) !== zinVan(x)) begins.push(x); });
@@ -5962,6 +5993,7 @@ document.getElementById('main').addEventListener('click', sluitMenus);
     pasWeergaveToe();
     teken();
     Opname.laadLijst();
+    Titels.laad();
     if (false) {
       /* de pagina is pas helemaal hoog als de lettertypes er zijn */
       const zet = () => { if (window.scrollY < y - 20) window.scrollTo(0, y); };
