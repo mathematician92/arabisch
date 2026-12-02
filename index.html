@@ -10,7 +10,7 @@
      De kleur van de balk volgt de donkere modus.
      ============================================================ -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#E7E9E3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,31 +23,33 @@
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;500;600&family=Scheherazade+New:wght@400;500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#E7E9E3;      /* bleke saliegrijs — het bureau */
-  --card:#FCFCFA;       /* het blad */
-  --ink:#17190F;        /* zwartgroene inkt */
-  --ink-2:#4A4F42;      /* zachte inkt voor bijschrift */
-  --faded:#A9AEA1;      /* gekend = vervaagd */
-  --line:#D3D7CC;
-  --rubric:#8C2F39;     /* madderrood — rubricatie, zoals in manuscripten */
+  /* ontwerp C (v144): fris en licht, teal als accentkleur */
+  --paper:#F3F5F7;      /* achtergrond */
+  --card:#FFFFFF;       /* kaarten */
+  --ink:#111827;
+  --ink-2:#5B6472;
+  --faded:#A3AAB5;      /* gekend = vervaagd */
+  --line:#E5E8EC;
+  --rubric:#0E7C72;     /* accent (teal) */
   --carry:#2C5F6B;      /* blauwgroen — meegenomen uit vorige les */
   --merk:#C08A1E;       /* amber — woord dat je niet kent */
   --merk-vlak:#F6E7B8;
-  --groen:#3E7D3B;
+  --groen:#16A34A;
   --moei:#B3261E;       /* rood — moeilijk woord */
   --nieuw:#3B5BDB;      /* blauw — knop nieuw/eerder */
-  --shadow:0 1px 0 rgba(23,25,15,.06), 0 2px 8px rgba(23,25,15,.05);
-  --r:3px;
+  --shadow:0 1px 2px rgba(17,24,39,.05), 0 4px 14px rgba(17,24,39,.05);
+  --r:10px;
   --zoom:1;
   --ism:#3A3D33;        /* اسم  — donker */
   --fil:#8C2F39;        /* فعل  — rood */
   --harf:#2C5F6B;       /* حرف  — blauw */
+  --tab-h:64px;
 }
 body.donker{
-  --paper:#16181A; --card:#1E2124; --ink:#E8E6DF; --ink-2:#9EA49C;
-  --line:#33383C; --faded:#5D6560; --rubric:#D98A93; --carry:#7FB9C6;
+  --paper:#0F1216; --card:#1A1F25; --ink:#E6E9ED; --ink-2:#9AA3AE;
+  --line:#2A3038; --faded:#5D6570; --rubric:#3FB8AC; --carry:#7FB9C6;
   --merk:#D2A93F; --merk-vlak:#4A3C18;
-  --groen:#7BBF6E; --moei:#EF7B70; --nieuw:#8EA6F5;
+  --groen:#3DBE6B; --moei:#EF7B70; --nieuw:#8EA6F5;
   --ism:#5A5F51; --fil:#A8535D; --harf:#3E7B8A;
   --shadow:0 1px 0 rgba(0,0,0,.3), 0 2px 8px rgba(0,0,0,.25);
 }
@@ -1171,6 +1173,191 @@ button.pil-ev{cursor:pointer;border-color:var(--carry)}
   main{padding-left:6px;padding-right:6px}
   .blad{padding:14px 12px}
 }
+
+/* =====================================================================
+   ONTWERP C (v144) — tabbalk, één kopbalk voor elk scherm, kaarten
+   ===================================================================== */
+body{padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom))}
+.voet{display:none!important}
+.blad{border:0;border-radius:16px;box-shadow:var(--shadow)}
+.knop{border-radius:12px}
+.kop-knop{border-radius:10px}
+.les-kies,.oefen-kies{border-radius:12px}
+main{padding-top:14px}
+@media(max-width:699px){main{padding-left:12px;padding-right:12px}}
+.bk-tip{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--rubric);border-radius:10px}
+/* de vaste knopbalk (Volgende) staat net boven de tabbalk */
+@media (max-width:600px){
+  .vast-balk{bottom:calc(var(--tab-h) + env(safe-area-inset-bottom));padding-bottom:10px;z-index:41}
+}
+
+/* ---- kopbalk: overal dezelfde smalle balk ---- */
+header{background:var(--card);border-bottom:1px solid var(--line)}
+header::before{display:none}
+body:not(.prent-vol) header .mobbalk{display:flex;align-items:center;gap:8px;height:56px;
+  padding:0 10px 0 8px;max-width:900px;margin:0 auto}
+body:not(.prent-vol) #btnMenu,body:not(.prent-vol) #btnPrentTaal,body:not(.prent-vol) #btnPrentDicht{display:none}
+header .mob-titel{flex:1 1 auto;min-width:0;height:44px;padding:0 8px;border-radius:10px;text-align:left;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 18px/44px 'IBM Plex Sans',system-ui,sans-serif;
+  letter-spacing:0;color:var(--ink);cursor:default}
+header .mob-titel.kies{color:var(--rubric);cursor:pointer}
+header .mob-titel.kies:hover,header .mob-titel[aria-expanded="true"]{background:color-mix(in srgb,var(--rubric) 9%,var(--card))}
+header .mob-titel .pijl{font-size:13px;margin-left:5px}
+body:not(.prent-vol) header .mobbalk .mob-lees:not([hidden]),body:not(.prent-vol) header .mobbalk .mob-zicht:not([hidden]){display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:none}
+header .mobbalk .mob-lees svg,header .mobbalk .mob-zicht svg{width:22px;height:22px}
+header .mobbalk .mob-zicht.z-nieuw{background:color-mix(in srgb,var(--nieuw) 16%,var(--card));border-color:var(--nieuw);color:var(--nieuw)}
+header .mobbalk .mob-zicht.z-eerder{border:1.5px solid transparent;color:var(--ink);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--moei) 18%,var(--card)) 0 50%,color-mix(in srgb,var(--groen) 18%,var(--card)) 50% 100%) padding-box,
+  linear-gradient(135deg,var(--moei) 0 50%,var(--groen) 50% 100%) border-box}
+body:not(.prent-vol) header .mobbalk .mob-stap:not([hidden]){display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;height:44px;padding:0 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap}
+header .mobbalk .mob-stap[aria-expanded="true"]{border-color:var(--rubric);color:var(--rubric);background:color-mix(in srgb,var(--rubric) 9%,var(--card))}
+
+/* les- en boekkeuze: klapt open onder de titel */
+body:not(.prent-vol) header .hwrap{display:none}
+body:not(.prent-vol) header.menu-open .hwrap{display:flex;max-width:900px;margin:0 auto;padding:4px 12px 14px}
+body:not(.prent-vol) header .hwrap .bediening{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;padding:0}
+body:not(.prent-vol) header .hwrap .kies-groep{display:flex;flex-direction:column;gap:8px;width:100%;flex:none}
+body:not(.prent-vol) header .hwrap .kies-groep > select{width:100%;flex:none;max-width:none}
+body:not(.prent-vol) header .hwrap .knop-groep{display:none}
+/* in het prentenboek: onder ☰ alleen voorlezen, kleuren en A− A+ */
+body.prent-vol #btnWie,body.prent-vol #btnHerhaal,body.prent-vol #btnOverzicht,body.prent-vol #btnIndex,
+body.prent-vol #btnDonker,body.prent-vol header .kies-groep{display:none!important}
+
+/* stappen: een lijstje onder de stapknop */
+header #stappen{display:none}
+header.stap-open #stappen{display:block;position:absolute;z-index:50;top:calc(env(safe-area-inset-top) + 56px);
+  right:max(8px,calc(50% - 442px));width:250px;max-width:calc(100vw - 16px);padding:6px;margin:0;
+  background:var(--card);border-radius:14px;box-shadow:0 10px 32px rgba(17,24,39,.18);overflow:visible}
+header #stappen .stap{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:44px;padding:8px 10px;
+  border:0;border-radius:9px;font-size:14.5px;line-height:1.3;color:var(--ink);font-weight:400;text-align:left}
+header #stappen .stap i{font-style:normal;width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink-2)}
+header #stappen .stap.klaar i{background:var(--groen);border-color:var(--groen);color:#fff}
+header #stappen .stap[aria-current="true"]{background:color-mix(in srgb,var(--rubric) 10%,var(--card));color:var(--rubric);font-weight:600}
+header #stappen .stap:hover{background:color-mix(in srgb,var(--ink) 5%,var(--card))}
+
+/* ---- tabbalk ---- */
+.tabbalk{position:fixed;left:0;right:0;bottom:0;z-index:42;display:flex;background:var(--card);border-top:1px solid var(--line);
+  height:calc(var(--tab-h) + env(safe-area-inset-bottom));padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tabbalk button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font:500 11.5px 'IBM Plex Sans',system-ui,sans-serif;color:#8A93A0;padding:0}
+body.donker .tabbalk button{color:#7D8794}
+.tabbalk button.aan{color:var(--rubric)}
+.tabbalk svg{width:24px;height:24px;display:block}
+.tabbalk .bol{position:relative;display:block}
+.tabbalk .bol b{position:absolute;top:-6px;left:15px;min-width:18px;padding:0 5px;border-radius:99px;background:#E0464E;color:#fff;
+  font-size:10.5px;font-weight:600;line-height:16px;text-align:center}
+body.prent-vol .tabbalk{display:none}
+body.prent-vol{padding-bottom:0}
+@media(min-width:900px){
+  .tabbalk{top:0;right:auto;width:92px;height:auto;flex-direction:column;justify-content:flex-start;gap:4px;
+    padding:calc(14px + env(safe-area-inset-top)) 0 14px;border-top:0;border-right:1px solid var(--line)}
+  .tabbalk button{flex:none;height:66px}
+  body{padding-bottom:0;padding-left:92px}
+  body.prent-vol{padding-left:0}
+}
+
+/* korte melding onderin */
+.melding{position:fixed;left:50%;bottom:calc(var(--tab-h) + 16px + env(safe-area-inset-bottom));z-index:70;max-width:calc(100vw - 32px);
+  transform:translate(-50%,10px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+  background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.melding.op{opacity:1;transform:translate(-50%,0)}
+@media(min-width:900px){.melding{left:calc(50% + 46px)}}
+
+/* ---- Tekst | Prentenboek ---- */
+.seg{display:flex;background:color-mix(in srgb,var(--ink) 6%,var(--card));border-radius:12px;padding:4px;margin:0 0 14px}
+.seg button{flex:1;min-height:40px;border-radius:9px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
+.seg button.aan{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* ---- algemene schermkop (Vandaag, Boeken, Instellingen) ---- */
+.scherm-kop{font:600 26px/1.2 'IBM Plex Sans',system-ui,sans-serif;margin:8px 4px 4px;color:var(--ink)}
+.scherm-sub{color:var(--ink-2);font-size:14.5px;margin:0 4px 18px}
+
+/* ---- Vandaag ---- */
+.vd,.instel{max-width:640px;margin:0 auto}
+.vk{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;margin:0 0 12px}
+.vk-lbl{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--rubric);font-weight:600;margin-bottom:8px}
+.vk-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.vk-t b{font-size:17px}
+.vk-t .ar{font-size:26px;color:var(--rubric);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vk-t .min{font-size:13px;color:var(--ink-2);white-space:nowrap}
+.vk-kl{font-size:13.5px;color:var(--ink-2);margin:3px 0 12px}
+.vk-balk{height:6px;background:var(--line);border-radius:3px;margin:0 0 14px;overflow:hidden}
+.vk-balk i{display:block;height:100%;background:var(--groen);border-radius:3px}
+.vk .knop{width:100%;font-size:15px}
+.vk .knop.teal{background:var(--rubric);border-color:var(--rubric);color:#fff}
+.vk-week{display:flex;gap:6px;margin:6px 0 4px}
+.vk-week div{flex:1;text-align:center;font-size:12px;color:var(--ink-2)}
+.vk-week i{display:block;width:30px;height:30px;margin:0 auto 5px;border-radius:50%;border:1.5px solid var(--line)}
+.vk-week i.v{background:var(--groen);border-color:var(--groen)}
+.vk-week i.n{border:2px solid var(--rubric)}
+.vk-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.vk-stat div{text-align:center}
+.vk-stat b{display:block;font-size:22px}
+.vk-stat span{font-size:12px;color:var(--ink-2)}
+.vk-leeg{font-size:14px;color:var(--ink-2);margin:0}
+
+/* ---- Boeken ---- */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 14px;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:0 16px;border-radius:99px;background:var(--card);
+  border:1px solid var(--line);font-size:14px;font-weight:500;color:var(--ink)}
+.chips button.aan{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.gl{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px}
+.gl-kop{padding:16px 18px 14px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+.gl-kop b{display:block;color:var(--ink);font-size:17px;margin-bottom:2px}
+.gl-kop .vk-balk{margin:12px 0 0}
+.gl-rij{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 18px;border-bottom:1px solid var(--line);text-align:left}
+.gl-rij:last-child{border-bottom:0}
+.gl-rij:hover{background:color-mix(in srgb,var(--ink) 3%,var(--card))}
+.gl-rij .n{width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink-2)}
+.gl-rij .n.v{background:var(--groen);border-color:var(--groen);color:#fff}
+.gl-rij .n.nu{border:2px solid var(--rubric);color:var(--rubric)}
+.gl-rij .t{flex:1;min-width:0;font-size:15px;font-weight:500;color:var(--ink)}
+.gl-rij .t small{display:block;font-size:12.5px;font-weight:400;color:var(--ink-2)}
+.gl-rij .s{color:#F5B301;font-size:14px;letter-spacing:1px;white-space:nowrap}
+.gl-rij .s i{font-style:normal;color:var(--line)}
+
+/* ---- Instellingen ---- */
+.ins{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:2px 18px;margin:0 0 14px}
+.ins-r{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line);font-size:15px}
+.ins-r:last-child{border-bottom:0}
+.ins-r > span:first-child{color:var(--ink)}
+.ins-r .waarde{color:var(--ink);font-weight:600;display:flex;align-items:center;gap:6px}
+button.ins-r{width:100%;text-align:left}
+button.ins-r .waarde::after{content:'›';font-weight:400;color:var(--ink-2);font-size:20px;margin-left:4px}
+.ins-grp{display:flex;gap:6px}
+.ins-grp button{min-width:48px;height:40px;border:1px solid var(--line);border-radius:10px;font-weight:600;background:var(--card)}
+.ins-grp button:disabled{opacity:.35}
+.ins-tg{width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:0 0 auto;transition:background .15s}
+.ins-tg::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.ins-tg[aria-checked="true"]{background:var(--rubric)}
+.ins-tg[aria-checked="true"]::after{left:23px}
+.ins-opslag{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink-2);text-align:right}
+.ins-opslag i{width:9px;height:9px;border-radius:50%;background:var(--ink-2);flex:0 0 auto}
+.ins-opslag.s-aan i{background:var(--groen)}.ins-opslag.s-bezig i{background:var(--merk)}
+.ins-wis{display:block;width:100%;text-align:left;padding:16px 0}
+.ins-wis b{display:block;color:#C2414B;font-size:15px;font-weight:600;margin-bottom:3px}
+body.donker .ins-wis b{color:#EF7B70}
+.ins-wis span{font-size:13px;color:var(--ink-2)}
+
+/* ---- Oefenboekje: Overhoren als één groep ---- */
+.bk-lijst li.ovh-groep .n{border-color:var(--rubric);color:var(--rubric)}
+.bk-lijst li.ovh-groep .n.af{color:#fff}
+.bk-lijst .pijl{font-size:12px;color:var(--rubric);margin-left:6px}
+.bk-lijst li.ovh-delen{display:block;padding:0;cursor:default}
+.bk-lijst li.ovh-delen[hidden]{display:none}
+.bk-groep{flex:7 1 0;min-width:0;display:flex;gap:2px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--rubric) 12%,var(--card))}
+.bk-groep .bk-vak{height:28px;border-radius:6px;font-size:11px}
+.bk-lijst li.ovh-delen > ul{list-style:none;margin:0 0 0 14px;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.bk-lijst li.ovh-delen > ul > li{padding:9px 0;border-bottom:1px solid var(--line)}
+.bk-lijst li.ovh-delen > ul > li:last-child{border-bottom:0}
+.bk-lijst li.ovh-delen .n{width:26px;height:26px;flex:0 0 26px;font-size:13px}
+
+/* ---- grammatica ---- */
+.gram-host{max-width:560px;margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1180,7 +1367,7 @@ button.pil-ev{cursor:pointer;border-color:var(--carry)}
   <!-- Alleen op de telefoon: één smalle balk. Menu en stappen klappen open. -->
   <div class="mobbalk">
     <button class="mob-menu" id="btnMenu" aria-label="Menu" aria-expanded="false">&#9776;</button>
-    <span class="mob-titel" id="mobTitel"></span>
+    <button class="mob-titel" id="mobTitel" aria-expanded="false"></button>
     <button class="mob-lees" id="btnLeesMob" hidden aria-label="Voorlezen" aria-expanded="false">&#128264;</button>
     <button class="mob-zicht zicht-knop" id="btnZichtMob" hidden></button>
     <button class="mob-stap" id="btnStap" aria-expanded="false"></button>
@@ -1213,6 +1400,10 @@ button.pil-ev{cursor:pointer;border-color:var(--carry)}
 </header>
 
 <main id="main"></main>
+
+<!-- de vijf tabbladen: onderaan op de telefoon, links op een groot scherm -->
+<nav class="tabbalk" id="tabbalk" aria-label="Hoofdmenu"></nav>
+<div class="melding" id="melding" role="status" aria-live="polite"></div>
 
 <div class="sluier" id="sluier"></div>
 <aside class="paneel" id="paneel" role="dialog" aria-label="Woorddetail">
@@ -1261,6 +1452,7 @@ window.FB_MENSEN = ['Nafees', 'Saima', 'Haider', 'Aicha'];
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore-compat.js"></script>
 
+<script src="grammatica.js"></script>
 <script src="app.js"></script>
 
 <script>

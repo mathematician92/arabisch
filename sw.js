@@ -11,7 +11,7 @@
 
    VERSIE ophogen bij elke levering: dat ruimt de oude kast op.
 */
-const VERSIE = 'v143';
+const VERSIE = 'v144';
 const SCHIL = 'qiraa-schil-' + VERSIE;
 const SPUL = 'qiraa-spul-' + VERSIE;
 
@@ -23,6 +23,7 @@ const SCHIL_VOORRAAD = [
   './',
   './index.html',
   './app.js',
+  './grammatica.js',
   './manifest.webmanifest',
 ];
 const SPUL_VOORRAAD = [
