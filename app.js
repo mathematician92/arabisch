@@ -33,8 +33,8 @@ const S = {
   lades: {},       // welke laden openstaan (niet bewaard: standaard dicht)
   scherm: 'les',   // 'vandaag', 'les', 'gram', 'boeken', 'lijst', 'instel' of 'herhaal'
   dagen: new Set(),  // dagnummers waarop je iets hebt geoefend (Vandaag: deze week)
-  gram: {},          // basis grammatica: {lesnr: {u, v, o: stap af; st: sterren}}
-  gramLes: 1, gramStap: 'uitleg',
+  gram: {},          // basis grammatica: {les-id: {u, v, o: stap af; st: sterren}}
+  gramLes: 'al', gramStap: 'uitleg',
   laatst: 'les',     // waar 'Verder waar je was' en de tab Les heen gaan: 'les' of 'gram'
   wi: { bereik: 'gekend', boek: 'alles', op: 'woord', zoek: '', soort: 'alles', wazn: 'alles', zwak: 'alles' },
 };
@@ -136,7 +136,7 @@ function pak() {
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
     dagen: [...S.dagen].sort((a, b) => a - b).slice(-120),
-    gram: S.gram || {}, gramLes: S.gramLes || 1, gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
+    gram: S.gram || {}, gramLes: S.gramLes || 'al', gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
     /* Wat je in stap 1 of 6 hebt aangetikt is nog niet vastgelegd — dat
        gebeurt pas met de knop onderaan. Toch bewaren we het, met een merkje
        erbij van welke les en welke stap het was, zodat een onderbroken
@@ -157,8 +157,8 @@ function zet(r) {
   S.herh = r.herh || {};
   S.herhBron = r.herhBron || {};
   S.dagen = new Set(r.dagen || []);
-  S.gram = r.gram || {};
-  S.gramLes = r.gramLes || 1; S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
+  S.gram = gramMig(r.gram);
+  S.gramLes = gramLesMig(r.gramLes); S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
   S.gewist = r.gewist || 0;
@@ -230,8 +230,8 @@ function samenvoeg(a, b) {
     herh: hoogste(a.herh, b.herh),
     herhBron: Object.assign({}, b.herhBron, a.herhBron),
     dagen: unie(a.dagen, b.dagen),
-    gram: hoogste(a.gram, b.gram),
-    gramLes: nieuwste.gramLes, gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
+    gram: hoogste(gramMig(a.gram), gramMig(b.gram)),
+    gramLes: gramLesMig(nieuwste.gramLes), gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
     geklikt: nieuwste.geklikt || [], geklikVoor: nieuwste.geklikVoor || '',
@@ -4944,6 +4944,7 @@ function teken() {
       maakPrent(blad, L.prent, { tel: telTekst, verder: klaarMetLezen, wis: S.geklikt.size ? wisAlles : null });
       m.appendChild(blad);
     } else {
+      const gt = gramTip(); if (gt) m.appendChild(gt);
       if (prentKan(L)) m.appendChild(prentSchakel());
       const tel = el('div', 'balk-tekst');
       tel.style.marginTop = '16px';
@@ -5173,7 +5174,7 @@ function tekenVandaag() {
   v.appendChild(el('div', 'vk-lbl', 'Verder waar je was'));
   if (S.laatst === 'gram' && heeftGram()) {
     const G = Gram.LESSEN[gramIdx()], i = Gram.STAPPEN.indexOf(S.gramStap || 'uitleg');
-    const g = S.gram[G.nr] || {};
+    const g = S.gram[G.id] || {};
     v.appendChild(el('div', 'vk-t', `<b>Grammatica · Les ${G.nr}</b>`));
     v.appendChild(el('div', 'vk-kl', esc(G.titel) + ' · ' + (g.o ? 'oefeningen gedaan' : `stap ${i + 1} van 3: ${GRAM_STAP[S.gramStap || 'uitleg'].toLowerCase()}`)));
     v.appendChild(el('div', 'vk-balk', `<i style="width:${g.o ? 100 : Math.round(i / 3 * 100)}%"></i>`));
@@ -5327,27 +5328,75 @@ function tekenInstel() {
 /* ---------------- Basis grammatica ----------------
    De lessen zelf staan in grammatica.js (gemaakt uit gram/bron.html). */
 const GRAM_STAP = { uitleg: 'Uitleg', vb: 'Voorbeelden', oef: 'Oefenen' };
+/* Tot v144 had de grammatica 12 lessen met een nummer als sleutel. Sinds v145
+   staan ze in de volgorde van Qaṣaṣ en heeft elke les een vaste naam. */
+const OUDE_GRAM = [null, 'al', 'ta', 'idafa', 'wa', 'bezit', 'zin', 'verl1', 'verl2', 'nu', 'obj', 'niet', 'klein'];
+const arSpan = t => t.replace(/([\u0600-\u06FF][\u0600-\u06FF\s]*[\u0600-\u06FF]|[\u0600-\u06FF])/g, '<span class="ar">$1</span>');
+function gramMig(g) {
+  const uit = {};
+  for (const [k, v] of Object.entries(g || {})) {
+    const id = /^\d+$/.test(k) ? OUDE_GRAM[+k] : k;
+    if (!id || !v || typeof v !== 'object') continue;
+    const d = uit[id] || (uit[id] = {});
+    for (const [j, w] of Object.entries(v)) d[j] = Math.max(d[j] || 0, w || 0);
+  }
+  return uit;
+}
+function gramLesMig(x) {
+  if (typeof x === 'number' || /^\d+$/.test(String(x))) return OUDE_GRAM[+x] || 'al';
+  return x || 'al';
+}
+/* De eerste grammaticales die je nog niet hebt gedaan en die je nodig hebt
+   voor deze les van Qaṣaṣ (of null). */
+function gramNodig() {
+  if (!heeftGram() || S.boek !== 'qasas') return null;
+  return Gram.LESSEN.find(x => x.qasas && x.qasas <= S.les && !(S.gram[x.id] || {}).o) || null;
+}
+const GTIP = 'qiraa.gramtip';
+function gramTipWeg() { try { return JSON.parse(localStorage.getItem(GTIP) || '[]'); } catch (e) { return []; } }
+function gramTip() {
+  const G = gramNodig();
+  if (!G || gramTipWeg().includes(S.les)) return null;
+  const d = el('div', 'gram-tip');
+  d.appendChild(el('div', 'gt-t', `<b>Eerst even grammatica</b>Les ${G.nr} · ${arSpan(esc(G.titel))}. Die heb je nodig voor deze les.`));
+  const k = el('button', 'knop', 'Naar de grammatica');
+  k.onclick = () => openGram(Gram.LESSEN.indexOf(G));
+  const w = el('button', 'gt-weg', 'Later');
+  w.onclick = () => {
+    try { localStorage.setItem(GTIP, JSON.stringify([...gramTipWeg(), S.les].slice(-300))); } catch (e) {}
+    d.remove();
+  };
+  const r = el('div', 'gt-knop'); r.appendChild(k); r.appendChild(w);
+  d.appendChild(r);
+  return d;
+}
 function gramIdx() {
-  const i = heeftGram() ? Gram.LESSEN.findIndex(l => l.nr === S.gramLes) : 0;
+  const i = heeftGram() ? Gram.LESSEN.findIndex(l => l.id === S.gramLes) : 0;
   return i < 0 ? 0 : i;
 }
 function gramLijst() {
-  const L = Gram.LESSEN, af = L.filter(x => (S.gram[x.nr] || {}).o).length;
+  const L = Gram.LESSEN, af = L.filter(x => (S.gram[x.id] || {}).o).length;
   const g = el('div', 'gl');
   g.appendChild(el('div', 'gl-kop', `<b>Basis grammatica</b>${L.length} lessen · uitleg, voorbeelden en oefenen` +
     `<div class="vk-balk"><i style="width:${Math.round(af / L.length * 100)}%"></i></div>`));
+  let groep = 0;
   L.forEach((x, i) => {
-    const s = S.gram[x.nr] || {}, nu = x.nr === S.gramLes && !s.o;
+    /* de lessen staan in groepjes: wat je nodig hebt vóór een les van Qaṣaṣ */
+    if (x.qasas && x.qasas !== groep) {
+      groep = x.qasas;
+      g.appendChild(el('div', 'gl-groep', `Vóór Qaṣaṣ les ${groep}`));
+    }
+    const s = S.gram[x.id] || {}, nu = x.id === S.gramLes && !s.o;
     const st = s.st || 0;
     const r = el('button', 'gl-rij', `<span class="n${s.o ? ' v' : nu ? ' nu' : ''}">${s.o ? '✓' : x.nr}</span>` +
-      `<span class="t">${esc(x.titel)}</span>` + (s.o ? `<span class="s" aria-label="${st} van 3 sterren">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : ''));
+      `<span class="t">${arSpan(esc(x.titel))}</span>` + (s.o ? `<span class="s" aria-label="${st} van 3 sterren">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : ''));
     r.onclick = () => openGram(i);
     g.appendChild(r);
   });
   return g;
 }
 function openGram(i, stap) {
-  const nr = Gram.LESSEN[i].nr;
+  const nr = Gram.LESSEN[i].id;
   Stem.stop(); Opname.stop();
   const zelfde = nr === S.gramLes && Gram.nu() === i;
   S.gramLes = nr; S.laatst = 'gram'; S.scherm = 'gram';
@@ -5364,12 +5413,12 @@ function tekenGram() {
 function tekenKopGram() {
   const G = Gram.LESSEN[gramIdx()];
   zetTitel('Grammatica ' + G.nr);
-  /* het keuzemenu: de twaalf lessen */
+  /* het keuzemenu: alle lessen */
   const kies = document.getElementById('lesKies');
   kies.innerHTML = '';
   Gram.LESSEN.forEach((x, i) => {
     const o = document.createElement('option');
-    o.value = i; o.textContent = ((S.gram[x.nr] || {}).o ? '✓ ' : '') + 'Les ' + x.nr + '  —  ' + x.titel;
+    o.value = i; o.textContent = ((S.gram[x.id] || {}).o ? '✓ ' : '') + 'Les ' + x.nr + '  —  ' + x.titel;
     if (i === gramIdx()) o.selected = true;
     kies.appendChild(o);
   });
@@ -5378,7 +5427,7 @@ function tekenKopGram() {
   /* stappen: Uitleg, Voorbeelden, Oefenen */
   const st = document.getElementById('stappen');
   st.innerHTML = ''; st.style.display = '';
-  const g = S.gram[G.nr] || {}, nu = Gram.stap();
+  const g = S.gram[G.id] || {}, nu = Gram.stap();
   Gram.STAPPEN.forEach((id, i) => {
     const af = !!g[id[0]];
     const b = el('button', 'stap' + (af ? ' klaar' : ''), `<i>${af ? '✓' : i + 1}</i>${GRAM_STAP[id]}`);
