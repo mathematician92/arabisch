@@ -330,11 +330,13 @@ body.prent-vol header .hwrap .lees-knop:not([hidden]){display:inline-flex;align-
 .zicht-ic{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid currentColor;
   background:linear-gradient(90deg,currentColor 50%,transparent 50%);flex:0 0 auto}
 .zicht-knop{box-shadow:0 2px 0 var(--line)}
-.zicht-knop.z-nieuw{border-color:var(--nieuw);color:var(--ink);font-weight:600;background:color-mix(in srgb,var(--nieuw) 42%,var(--card))}
-.zicht-knop.z-nieuw .zicht-ic{color:var(--nieuw)}
-.zicht-knop.z-eerder{border:1px solid transparent;color:var(--ink);font-weight:600;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--moei) 42%,var(--card)) 0 50%,color-mix(in srgb,var(--groen) 42%,var(--card)) 50% 100%) padding-box,
-  linear-gradient(135deg,var(--moei) 0 50%,var(--groen) 50% 100%) border-box}
+.zicht-knop svg{width:20px;height:20px;flex:none}
+.zicht-knop.z-alle{color:var(--ink-2)}
+.zicht-knop:is(.z-nieuw,.z-eerder,.z-bekend,.z-moeilijk){font-weight:600;color:var(--zk)!important;border-color:var(--zk)!important;
+  background:color-mix(in srgb,var(--zk) 13%,var(--card))!important}
+.zicht-knop.z-nieuw{--zk:var(--nieuw)}.zicht-knop.z-eerder{--zk:var(--ink)}
+.zicht-knop.z-bekend{--zk:var(--groen)}.zicht-knop.z-moeilijk{--zk:var(--moei)}
+.zicht-knop.z-eerder{background:color-mix(in srgb,var(--ink) 8%,var(--card))!important}
 .zicht-st{display:inline-flex;gap:3px;margin-left:2px}
 .zicht-st i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.28}
 .zicht-st i.op{opacity:1}
@@ -964,6 +966,42 @@ body.donker .ov-les.af{background:#4d5a44;border-color:#4d5a44}
 }
 .wi-kn:hover{border-color:var(--carry);color:var(--ink)}
 .wi-kn.aan{background:var(--ink);color:var(--card);border-color:var(--ink)}
+/* ---- v147 Mijn woorden: telling + schakelaar, zachte knoppen ---- */
+.wi-subrij{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.wi-subrij .sub{margin:0!important;flex:1 1 auto;min-width:0}
+.wi-tg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;flex:none;white-space:nowrap;text-transform:none;letter-spacing:0;font-weight:500;margin:0}
+.wi-schak{width:42px;height:25px;border-radius:13px;background:#CDD2D9;position:relative;padding:0;border:0;transition:background .2s;flex:none}
+.wi-schak::after{content:'';position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.wi-schak[aria-checked="true"]{background:var(--rubric)}
+.wi-schak[aria-checked="true"]::after{transform:translateX(17px)}
+.wi-blad .wi-balk{margin-bottom:0}
+.wi-neu{--nb:#E8EBF0;--nd:#C5CBD4;--nl:#FFFFFF;display:flex;align-items:center;gap:10px;background:var(--nb);
+  margin:14px calc(-1 * clamp(14px,3.5vw,22px)) 14px;padding:16px clamp(14px,3.5vw,22px) 18px}
+body.donker .wi-neu{--nb:#161A20;--nd:#0B0D11;--nl:#232932}
+.wn{height:44px;border-radius:14px;background:var(--nb);border:0;padding:0 4px;font:600 13.5px 'IBM Plex Sans',system-ui,sans-serif;
+  color:color-mix(in srgb,var(--ink-2) 85%,var(--nb));box-shadow:5px 5px 10px var(--nd),-5px -5px 10px var(--nl);
+  transition:box-shadow .18s,color .18s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wn-nl{flex:1 1 0;min-width:0}
+.wn-ar{flex:0 0 44px;font-family:'Scheherazade New',serif;font-size:20px;font-weight:400;padding-bottom:5px}
+.wn.aan{box-shadow:inset 4px 4px 8px var(--nd),inset -4px -4px 8px var(--nl);color:var(--wk)}
+.wn-ar.aan{font-weight:700}
+.wn-bekend{--wk:var(--groen)}.wn-moei{--wk:var(--moei)}
+.wn-ism{--wk:var(--ism)}.wn-fil{--wk:var(--fil)}.wn-harf{--wk:var(--harf)}
+body.donker .wn-ism{--wk:var(--ink)}body.donker .wn-fil{--wk:#E07A86}body.donker .wn-harf{--wk:#6FB3C4}
+.wn-lijn{width:1px;height:30px;background:var(--nd);flex:none;margin:0 -2px}
+@media(max-width:360px){.wi-neu{gap:10px 8px;flex-wrap:wrap}.wn-lijn{display:none}.wn-nl{flex:1 1 40%}.wn-ar{flex:1 1 25%}}
+.wn{white-space:nowrap}
+.mob-extra{display:none}
+@media(max-width:699px){
+  .wi-blad .wi-boek{display:none}
+  body:not(.prent-vol) header .mobbalk .mob-extra:not([hidden]){display:flex;flex:0 1 auto;min-width:0}
+  .mob-boek{max-width:46vw;height:34px;border:1px solid var(--line);border-radius:17px;background:var(--card);color:var(--ink);
+    font:500 13px 'IBM Plex Sans',system-ui,sans-serif;padding:0 26px 0 12px;text-overflow:ellipsis;
+    -webkit-appearance:none;appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-position:calc(100% - 14px) 15px,calc(100% - 10px) 15px;background-size:4px 4px;background-repeat:no-repeat}
+}
 /* De letterbalk blijft onder de kop hangen en schuift zijwaarts in plaats van
    af te breken: achtentwintig letters passen op een telefoon niet op één regel,
    en drie regels knoppen die blijven staan zouden het halve scherm kosten. */
@@ -1206,10 +1244,8 @@ header .mob-titel .pijl{font-size:13px;margin-left:5px}
 body:not(.prent-vol) header .mobbalk .mob-lees:not([hidden]),body:not(.prent-vol) header .mobbalk .mob-zicht:not([hidden]){display:inline-flex;align-items:center;justify-content:center;
   flex:0 0 auto;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:none}
 header .mobbalk .mob-lees svg,header .mobbalk .mob-zicht svg{width:22px;height:22px}
-header .mobbalk .mob-zicht.z-nieuw{background:color-mix(in srgb,var(--nieuw) 16%,var(--card));border-color:var(--nieuw);color:var(--nieuw)}
-header .mobbalk .mob-zicht.z-eerder{border:1.5px solid transparent;color:var(--ink);
-  background:linear-gradient(135deg,color-mix(in srgb,var(--moei) 18%,var(--card)) 0 50%,color-mix(in srgb,var(--groen) 18%,var(--card)) 50% 100%) padding-box,
-  linear-gradient(135deg,var(--moei) 0 50%,var(--groen) 50% 100%) border-box}
+/* v147: het oog kleurt mee met de stand: dicht = gewoon, blauw/zwart/groen/rood */
+header .mobbalk .mob-zicht.z-alle{color:var(--ink-2)}
 body:not(.prent-vol) header .mobbalk .mob-stap:not([hidden]){display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;height:44px;padding:0 12px;
   border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap}
 header .mobbalk .mob-stap[aria-expanded="true"]{border-color:var(--rubric);color:var(--rubric);background:color-mix(in srgb,var(--rubric) 9%,var(--card))}
@@ -1244,10 +1280,12 @@ header #stappen .stap:hover{background:color-mix(in srgb,var(--ink) 5%,var(--car
 .tabbalk button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   font:500 11.5px 'IBM Plex Sans',system-ui,sans-serif;color:#8A93A0;padding:0}
 body.donker .tabbalk button{color:#7D8794}
-.tabbalk button.aan{color:var(--rubric)}
+.tabbalk button.aan{color:var(--rubric);font-weight:700}
 .tabbalk svg{width:24px;height:24px;display:block}
-.tabbalk .bol{position:relative;display:block}
-.tabbalk .bol b{position:absolute;top:-6px;left:15px;min-width:18px;padding:0 5px;border-radius:99px;background:#E0464E;color:#fff;
+.tabbalk .bol{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:30px;border-radius:15px;transition:background .2s}
+/* v147: de gekozen tab krijgt een gekleurd vlak achter het icoon */
+.tabbalk button.aan .bol{background:color-mix(in srgb,var(--rubric) 16%,var(--card))}
+.tabbalk .bol b{position:absolute;top:-4px;left:32px;min-width:18px;padding:0 5px;border-radius:99px;background:#E0464E;color:#fff;
   font-size:10.5px;font-weight:600;line-height:16px;text-align:center}
 body.prent-vol .tabbalk{display:none}
 body.prent-vol{padding-bottom:0}
@@ -1298,8 +1336,56 @@ body.prent-vol{padding-bottom:0}
 .vk-stat b{display:block;font-size:22px}
 .vk-stat span{font-size:12px;color:var(--ink-2)}
 .vk-leeg{font-size:14px;color:var(--ink-2);margin:0}
+/* v147: elk blok op Vandaag een eigen kleur, met een gekleurde rand links */
+.vk-verder,.vk-herh,.vk-week-blok{border-left:5px solid var(--vk);background:color-mix(in srgb,var(--vk) 9%,var(--card))}
+.vk-verder{--vk:var(--rubric)}.vk-herh{--vk:var(--merk)}.vk-week-blok{--vk:var(--nieuw)}
+.vk-herh .vk-lbl{color:color-mix(in srgb,var(--merk) 80%,var(--ink))}.vk-week-blok .vk-lbl{color:var(--nieuw)}
+.vk-verder .vk-balk,.vk-herh .vk-balk{background:color-mix(in srgb,var(--vk) 18%,var(--card))}
+.vk-week-blok .vk-week i:not(.v){background:var(--card)}
+.vk-week-blok .vk-week i.n{border-color:var(--nieuw)}
+/* v147: op de telefoon geen balk "Vandaag" bovenaan */
+@media(max-width:699px){
+  body[data-scherm=vandaag] header{display:none}
+  body[data-scherm=vandaag] main{padding-top:calc(env(safe-area-inset-top) + 22px)}
+}
 
 /* ---- Boeken ---- */
+/* ---- v147: de boekenplank ---- */
+.ins-vb{display:flex;flex-direction:column;gap:4px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.ins-r:has(+.ins-vb){border-bottom:0}
+.ins-vb .ar{font-size:calc(clamp(24px,6.2vw,30px) * var(--zoom));line-height:1.9;text-align:right;color:var(--ink);
+  background:var(--paper);border-radius:12px;padding:4px 14px}
+.ins-vb-nl{font-size:12.5px;color:var(--ink-2);text-align:right}
+.plank{background:var(--card);border-radius:16px;box-shadow:var(--shadow);margin:0 0 12px;padding:6px 0 10px;overflow:hidden}
+.plank-rij{display:flex;align-items:flex-end;overflow-x:auto;scrollbar-width:none;padding:22px 16px 0}
+.plank-rij::-webkit-scrollbar{display:none}
+.plank-groep{flex:none;display:flex;flex-direction:column;padding:0 10px}
+.plank-groep:first-child{padding-left:0}.plank-groep:last-child{padding-right:0}
+.plank-groep+.plank-groep{border-left:1px dashed var(--line)}
+.plank-ruggen{display:flex;align-items:flex-end;gap:5px;padding:0 2px;position:relative}
+.plank-ruggen::after{content:'';position:absolute;left:-12px;right:-12px;bottom:-9px;height:9px;
+  background:linear-gradient(#C9A77A,#9C7A4E);box-shadow:0 3px 4px rgba(0,0,0,.15)}
+.plank-groep:first-child .plank-ruggen::after{left:-16px}.plank-groep:last-child .plank-ruggen::after{right:-16px}
+body.donker .plank-ruggen::after{background:linear-gradient(#6E5A40,#4E3F2C)}
+.plank-naam{font-size:11px;color:var(--ink-2);margin-top:14px;letter-spacing:.02em;white-space:nowrap}
+.rug{position:relative;flex:none;width:40px;border:0;padding:8px 0 8px;border-radius:4px 4px 1px 1px;background:var(--rk);color:#fff;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  box-shadow:inset -4px 0 0 rgba(0,0,0,.14),inset 3px 0 0 rgba(255,255,255,.16);transition:transform .2s;-webkit-tap-highlight-color:transparent}
+.rug.deel2{background:color-mix(in srgb,var(--rk) 86%,#000)}
+.rug.dun{width:34px}
+.rug::before,.rug::after{content:'';position:absolute;left:0;right:0;height:2px;background:rgba(255,255,255,.5)}
+.rug::before{top:18px}.rug::after{bottom:26px}
+.rug .rt{position:absolute;left:50%;top:calc(50% - 6px);transform:translate(-50%,-50%) rotate(90deg);font-family:'Scheherazade New',serif;font-size:15px;line-height:1.2;white-space:nowrap;direction:rtl}
+.rug.dun .rt{font-size:14px}
+.rug .rn{font:700 10.5px/1 'IBM Plex Sans',system-ui,sans-serif;margin-bottom:8px;white-space:nowrap}
+.rug .rv{position:absolute;left:5px;right:5px;bottom:5px;height:3px;border-radius:2px;background:rgba(255,255,255,.32);overflow:hidden}
+.rug .rv b{display:block;height:100%;background:#fff}
+.rug.kies{transform:translateY(-12px);outline:2.5px solid var(--ink);outline-offset:2px}
+.rug .lint{position:absolute;top:-14px;right:6px;width:10px;height:28px;background:var(--merk);z-index:2;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.plank-boek .pb-kop{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin:0 0 10px}
+.plank-boek .pb-n{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--bk) 75%,var(--ink))}
+.plank-boek .pb-kop .ar{font-size:21px;color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 14px;padding:2px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:0 16px;border-radius:99px;background:var(--card);
@@ -1404,6 +1490,7 @@ body.donker .ins-wis b{color:#EF7B70}
     <button class="mob-titel" id="mobTitel" aria-expanded="false"></button>
     <button class="mob-lees" id="btnLeesMob" hidden aria-label="Voorlezen" aria-expanded="false">&#128264;</button>
     <button class="mob-zicht zicht-knop" id="btnZichtMob" hidden></button>
+    <span class="mob-extra" id="mobExtra" hidden></span>
     <button class="mob-stap" id="btnStap" aria-expanded="false"></button>
     <button class="prent-taal" id="btnPrentTaal"></button>
     <button class="prent-dicht" id="btnPrentDicht" aria-label="Sluit het prentenboek" title="Alleen tekst">&#10005;</button>

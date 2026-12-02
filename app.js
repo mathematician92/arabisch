@@ -861,26 +861,8 @@ function tekenKop() {
   /* de smalle balk op de telefoon */
   zetTitel(S.scherm === 'les' ? esc(titelVanLes()) : null);
   { const mt = document.getElementById('mobTitel'); if (mt) mt.classList.remove('lang'); }
-  /* knop Alle / Nieuw / Eerder: alleen waar de lestekst gelezen wordt */
-  const ZICHT_NAAM = { alle: 'Alle', nieuw: 'Nieuw', eerder: 'Al gezien' };
-  const zichtTekst = { alle: 'Alle woorden gewoon', nieuw: 'Nieuwe woorden blauw', eerder: 'Al gezien: bekend groen, moeilijk rood' };
-  ['btnZicht', 'btnZichtMob'].forEach(id => {
-    const k = document.getElementById(id);
-    if (!k) return;
-    const z = WI.zicht || 'alle';
-    k.hidden = !(S.scherm === 'les' && (S.stap === 0 || S.stap === 5));
-    k.classList.toggle('z-nieuw', z === 'nieuw');
-    k.classList.toggle('z-eerder', z === 'eerder');
-    k.title = zichtTekst[z] + ' (tik om te wisselen)';
-    k.setAttribute('aria-label', 'Kleuren: ' + zichtTekst[z]);
-    if (id === 'btnZichtMob') { k.innerHTML = OOG; return; }
-    /* drie stipjes: er zijn drie standen, het dichte stipje is waar je zit */
-    const stip = ['alle', 'nieuw', 'eerder'].map(x => '<i' + (x === z ? ' class="op"' : '') + '></i>').join('');
-    k.innerHTML = (z === 'eerder' ? '' : '<b class="zicht-ic"></b>') + '<span class="zicht-t">' + ZICHT_NAAM[z] +
-      '</span><span class="zicht-st">' + stip + '</span>';
-    k.title = zichtTekst[z] + ' (tik om te wisselen)';
-    k.setAttribute('aria-label', 'Weergave: ' + zichtTekst[z]);
-  });
+  /* het oog: alleen waar de lestekst gelezen wordt */
+  zichtKnop();
   const ms = document.getElementById('btnStap');
   if (ms) {
     ms.hidden = S.scherm !== 'les';
@@ -903,6 +885,7 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
   const nGel = lessen.filter(L => !S.afgerond.has(sl(L.nr)) && S.gelezen.has(sl(L.nr))).length;
   const naam = esc(boek.ondertitel || boek.titel || '');
   if (kopNiveau === 'h2') blad.appendChild(el('h2', null, 'Overzicht — ' + naam));
+  else if (kopNiveau === 'geen') { /* v147: de kop staat al boven het overzicht */ }
   else {
     /* in het overzicht van een reeks: elk boek een eigen blok in zijn kleur */
     const sectie = el('div', 'ov-sectie' + (BOEK_KLEUR[boekId] ? ' gekleurd' : ''));
@@ -946,7 +929,6 @@ const OV_UITLEG = '<span><i class="ov-stip af"></i>afgerond</span><span><i class
 function tekenOverzicht() {
   const blad = el('div', 'blad overzicht');
   overzichtVanBoek(blad, S.boek, 'h2');
-  blad.insertBefore(el('div', 'ov-uitleg', OV_UITLEG), blad.children[3] || null);
   return blad;
 }
 
@@ -969,7 +951,6 @@ function tekenReeks() {
     sprong.appendChild(k);
   }
   if (boeken.length > 1) blad.appendChild(sprong);
-  blad.appendChild(el('div', 'ov-uitleg', OV_UITLEG));
   for (const id of boeken) overzichtVanBoek(blad, id, 'h3');
   return blad;
 }
@@ -1261,6 +1242,49 @@ function vragenIndeling(zinnen, kopTitel) {
   return { titel, kop, titelBoven: ['baynatwee', 'baynatwee2'].includes(S.boek) };
 }
 
+/* ---- het oog: Alle (dicht) / Nieuw (blauw) / Eerder (zwart) / Bekend (groen) / Moeilijk (rood) ----
+   De gekozen stand wordt bewaard. Heeft een tekst geen bekende of moeilijke
+   woorden, dan valt het oog terug op zwart en slaat het die stand over; in een
+   tekst waar ze wel staan, gaat het vanzelf weer naar de bewaarde stand. */
+const ZICHT_RIJ = ['alle', 'nieuw', 'eerder', 'bekend', 'moeilijk'];
+const ZICHT_MELD = { alle: 'Alle woorden gewoon', nieuw: 'Nieuwe woorden blauw', eerder: 'Eerder gezien zwart, nieuw grijs',
+                     bekend: 'Woorden die je kent groen', moeilijk: 'Moeilijke woorden rood' };
+const ZICHT_NAAM = { alle: 'Alle', nieuw: 'Nieuw', eerder: 'Gezien', bekend: 'Bekend', moeilijk: 'Moeilijk' };
+let ZichtHier = { bekend: false, moeilijk: false, tekst: false };
+function zichtKan(z) { return z === 'bekend' ? ZichtHier.bekend : z === 'moeilijk' ? ZichtHier.moeilijk : true; }
+function zichtNu() {
+  const z = ZICHT_RIJ.includes(WI.zicht) ? WI.zicht : 'alle';
+  return zichtKan(z) ? z : 'eerder';
+}
+function woordZicht(inhoud) {
+  const echt = inhoud.filter(i => lem(i) && losStaand(i));
+  const nieuwW = echt.length > 0 && echt.some(i => !plekkenVan(i).length);
+  const moeiW = echt.length > 0 && !nieuwW && echt.some(isMoeilijk);
+  const makW = echt.length > 0 && echt.every(i => S.gekend.has(i));
+  return { nieuwW, moeiW, makW };
+}
+function zichtKnop() {
+  const z = zichtNu();
+  ['btnZicht', 'btnZichtMob'].forEach(id => {
+    const k = document.getElementById(id);
+    if (!k) return;
+    k.hidden = !(S.scherm === 'les' && (S.stap === 0 || S.stap === 5));
+    ZICHT_RIJ.forEach(x => k.classList.toggle('z-' + x, x === z));
+    k.title = ZICHT_MELD[z] + ' (tik om te wisselen)';
+    k.setAttribute('aria-label', 'Kleuren: ' + ZICHT_MELD[z]);
+    const ic = z === 'alle' ? OOG_DICHT : OOG;
+    k.innerHTML = id === 'btnZichtMob' ? ic : ic + '<span class="zicht-t">' + ZICHT_NAAM[z] + '</span>';
+  });
+}
+function zichtVolgende() {
+  const nu = ZICHT_RIJ.indexOf(zichtNu());
+  for (let i = 1; i <= ZICHT_RIJ.length; i++) {
+    const z = ZICHT_RIJ[(nu + i) % ZICHT_RIJ.length];
+    if (zichtKan(z)) return z;
+  }
+  return 'alle';
+}
+
 function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
   const gzId = gzAan(), gzT = gzId ? GRAM_TEL[gzId] : null;
   const blad = el('div', 'blad');
@@ -1268,7 +1292,18 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
   const t = el('div', 'tekst');
   /* Bij Nieuw en Al gezien vervaagt ook alles wat geen woord is: leestekens,
      haken, versnummers, vindplaatsen en getallen. Bij Alle blijft het zoals het is. */
-  if (markeer && WI.zicht && WI.zicht !== 'alle') t.classList.add('zicht-vaag');
+  /* v147: welke standen van het oog hebben in deze tekst iets om te tonen */
+  ZichtHier = { bekend: false, moeilijk: false, tekst: !!markeer };
+  if (markeer) for (const z of zinnen) for (const w of z.woorden) {
+    if (!w.ids.length) continue;
+    let inh = w.ids.filter(i => lem(i) && losStaand(i)); if (!inh.length) inh = w.ids.slice();
+    const q = woordZicht(inh);
+    if (q.makW) ZichtHier.bekend = true;
+    if (q.moeiW) ZichtHier.moeilijk = true;
+  }
+  const zv = markeer ? zichtNu() : 'alle';
+  if (zv !== 'alle') t.classList.add('zicht-vaag');
+  queueMicrotask(zichtKnop);
   /* Het boek op het element zetten, zodat de opmaak per boek kan verschillen:
      elk leerboek heeft zijn eigen letterbeeld en dat mag de app volgen. */
   t.dataset.boek = S.boek;
@@ -1319,20 +1354,19 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
          wordt een eerder gezien woord dat je nog niet kent rood en vet. */
       let zicht = '';
       /* moeilijk = eerder gezien en nog niet bekend: overal dezelfde betekenis
-         (woordenlijst, knop Eerder, en de rode lijn onder het woord) */
-      const echt = markeer ? inhoud.filter(i => lem(i) && losStaand(i)) : [];
-      const nieuwW = echt.length > 0 && echt.some(i => !plekkenVan(i).length);
-      const moeiW = markeer && echt.length > 0 && !nieuwW && echt.some(isMoeilijk);
-      const makW = echt.length > 0 && echt.every(i => S.gekend.has(i));
-      if (markeer && WI.zicht && WI.zicht !== 'alle') {
-        /* Nieuw: nieuwe woorden blauw, de rest vaag. Al gezien: het nieuwe
-           vaag, moeilijk rood en vet, wat je al kent groen. */
-        if (WI.zicht === 'nieuw') zicht = nieuwW ? ' zn' : ' vaag';
-        else zicht = nieuwW ? ' vaag' : (moeiW ? ' moei' : (makW ? ' zm' : ''));
+         (woordenlijst, het rode oog, en de rode lijn onder het woord) */
+      const { nieuwW, moeiW, makW } = markeer ? woordZicht(inhoud) : {};
+      if (markeer && zv !== 'alle') {
+        /* v147: het oog heeft vijf standen, elk met één kleur; de rest vaag.
+           Blauw: nieuw. Zwart: eerder gezien. Groen: wat je kent. Rood: moeilijk. */
+        zicht = zv === 'nieuw' ? (nieuwW ? ' zn' : ' vaag')
+              : zv === 'eerder' ? (nieuwW ? ' vaag' : '')
+              : zv === 'bekend' ? (makW ? ' zm' : ' vaag')
+              : (moeiW ? ' moei' : ' vaag');
       }
       const s = el('span', 'w' +
         (markeer
-          ? (aan ? ' onbekend' : '') + (moeiW && !aan && WI.zicht !== 'nieuw' ? ' lastig' : '')
+          ? (aan ? ' onbekend' : '') + (moeiW && !aan && (zv === 'alle' || zv === 'eerder' || zv === 'moeilijk') ? ' lastig' : '')
           : (!gekend && !gl ? ' teleren' : '')) + zicht +
         (gl ? ' geleend' : '') +
         (w.k ? ' kw' : '') + (w.u ? ' ku' : ''));
@@ -4158,6 +4192,19 @@ function sorteersleutel(s) {
     .replace(/\u0624/g, '\u0648');                           /* ؤ → و */
 }
 
+/* v147: op de telefoon staat "Alle boeken" rechtsboven in de balk naast de titel */
+function wiBoekKop(bron) {
+  const plek = document.getElementById('mobExtra');
+  if (!plek) return;
+  plek.innerHTML = '';
+  if (!bron) { plek.hidden = true; return; }
+  const k = bron.cloneNode(true);
+  k.className = 'mob-boek';
+  k.value = bron.value;
+  k.onchange = () => { S.wi.boek = k.value; teken(); };
+  plek.appendChild(k);
+  plek.hidden = false;
+}
 function wiKnoppen(veld, opties) {
   const wr = el('div', 'wi-groepknoppen');
   for (const [waarde, tekst] of opties) {
@@ -4285,11 +4332,15 @@ function zwakVan(e) {
 
 function tekenIndex() {
   const wi = S.wi;
-  const blad = el('div', 'blad');
-  blad.appendChild(el('h2', null, 'Mijn woorden'));
+  const blad = el('div', 'blad wi-blad');
+  /* v147: de titel staat al in de balk bovenaan */
 
-  /* ---- welke woorden horen erbij ---- */
+  /* ---- welke woorden horen erbij ----
+     Bekend en Moeilijk zijn twee knoppen die je allebei kunt indrukken:
+     allebei aan = beide lijsten, allebei uit = de hele woordenbank. */
+  if (!['gekend', 'moeilijk', 'beide', 'alles'].includes(wi.bereik)) wi.bereik = 'gekend';
   const bron = wi.bereik === 'moeilijk' ? [...S.moeilijk]
+             : wi.bereik === 'beide' ? [...new Set([...S.gekend, ...S.moeilijk])]
              : wi.bereik === 'alles' ? Object.keys(S.lemmas)
              : [...S.gekend];
   const zoekAr = sorteersleutel(wi.zoek.trim());
@@ -4325,11 +4376,24 @@ function tekenIndex() {
   const sub = el('p', 'sub');
   sub.textContent = wi.bereik === 'moeilijk'
     ? `${rijen.length} ${rijen.length === 1 ? 'woord staat' : 'woorden staan'} op je moeilijke lijst.`
+    : wi.bereik === 'beide'
+      ? `${rijen.length} ${rijen.length === 1 ? 'woord' : 'woorden'} die je kent of moeilijk vindt.`
     : wi.bereik === 'alles'
       ? `${rijen.length} van de ${Object.keys(S.lemmas).length} woorden in de bank.`
       : `${rijen.length} ${rijen.length === 1 ? 'woord' : 'woorden'} die je kent` +
-        (S.moeilijk.size ? `, waarvan ${[...S.moeilijk].filter(i => S.gekend.has(i)).length} met een stip: die staan ook op je moeilijke lijst.` : '.');
-  blad.appendChild(sub);
+        (() => { const st = [...S.moeilijk].filter(i => S.gekend.has(i)).length;
+          return st ? `, waarvan ${st} met een stip: die staan ook op je moeilijke lijst.` : '.'; })();
+  /* v147: Op wortel is een schakelaar naast de telling */
+  const subRij = el('div', 'wi-subrij');
+  subRij.appendChild(sub);
+  const tg = el('label', 'wi-tg', '<span>Op wortel</span>');
+  const tgk = el('button', 'wi-schak');
+  tgk.setAttribute('role', 'switch'); tgk.setAttribute('aria-checked', String(wi.op === 'wortel'));
+  tgk.setAttribute('aria-label', 'Op wortel');
+  tg.onclick = e => { e.preventDefault(); wi.op = wi.op === 'wortel' ? 'woord' : 'wortel'; teken(); };
+  tg.appendChild(tgk);
+  subRij.appendChild(tg);
+  blad.appendChild(subRij);
 
   /* ---- de knoppenbalk ---- */
   const balk = el('div', 'wi-balk');
@@ -4350,10 +4414,9 @@ function tekenIndex() {
     }, 220);
   };
   balk.appendChild(zoek);
-  balk.appendChild(wiKnoppen('bereik', [['gekend', 'Bekend'], ['moeilijk', 'Moeilijk'], ['alles', 'Alles']]));
-  balk.appendChild(wiKnoppen('op', [['woord', 'Op woord'], ['wortel', 'Op wortel']]));
-  /* de boektitels zijn te lang voor knoppen */
-  const bk = el('select', 'les-kies');
+  /* de boektitels zijn te lang voor knoppen; op de telefoon staat deze keuze
+     rechtsboven in de balk (zie wiBoekKop), op een groot scherm hier */
+  const bk = el('select', 'les-kies wi-boek');
   bk.setAttribute('aria-label', 'Filter op boek');
   bk.style.marginLeft = '0';
   for (const [waarde, tekst] of [['alles', 'Alle boeken'],
@@ -4366,12 +4429,29 @@ function tekenIndex() {
   bk.onchange = () => { wi.boek = bk.value; teken(); };
   balk.appendChild(bk);
   blad.appendChild(balk);
+  wiBoekKop(bk);
 
-  /* ---- soort woord, en bij werkwoorden de wazn ---- */
+  /* ---- v147: één rij zachte knoppen: Bekend, Moeilijk | اسم فعل حرف ----
+     Ingedrukt = in het vlak en in de eigen kleur. Niets ingedrukt = alles. */
+  const neu = el('div', 'wi-neu');
+  const bek = wi.bereik === 'gekend' || wi.bereik === 'beide';
+  const moe = wi.bereik === 'moeilijk' || wi.bereik === 'beide';
+  const zetBereik = (b, m) => { wi.bereik = b && m ? 'beide' : b ? 'gekend' : m ? 'moeilijk' : 'alles'; teken(); };
+  const nk = (tekst, aan, cls, klik) => {
+    const b = el('button', 'wn ' + cls + (aan ? ' aan' : ''), tekst);
+    b.setAttribute('aria-pressed', String(aan));
+    b.onclick = klik;
+    neu.appendChild(b);
+  };
+  nk('Bekend', bek, 'wn-nl wn-bekend', () => zetBereik(!bek, moe));
+  nk('Moeilijk', moe, 'wn-nl wn-moei', () => zetBereik(bek, !moe));
+  neu.appendChild(el('span', 'wn-lijn'));
+  for (const [code, ar] of [['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']])
+    nk(ar, wi.soort === code, 'wn-ar wn-' + code, () => { wi.soort = wi.soort === code ? 'alles' : code; teken(); });
+  blad.appendChild(neu);
+
+  /* ---- bij werkwoorden de wazn ---- */
   const balk2 = el('div', 'wi-balk');
-  const sk = wiKnoppen('soort', [['alles', 'Alle soorten'], ['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']]);
-  sk.querySelectorAll('.wi-kn').forEach((b, i) => { if (i) b.classList.add('ar-kn'); });
-  balk2.appendChild(sk);
   if (wi.soort === 'fil') {
     const wz = el('select', 'les-kies wazn-kies');
     wz.setAttribute('aria-label', 'Filter op wazn');
@@ -4419,7 +4499,7 @@ function tekenIndex() {
     zw.onchange = () => { wi.zwak = zw.value; teken(); };
     balk2.appendChild(zw);
   }
-  blad.appendChild(balk2);
+  if (balk2.children.length) blad.appendChild(balk2);
   const metVormen = wi.soort === 'fil' && (wi.wazn !== 'alles' || wi.zwak !== 'alles');
   if (wi.soort === 'fil' && wi.wazn !== 'alles') {
     const bab = wi.wazn.startsWith('I-') ? wi.wazn.slice(2) : null;
@@ -4912,6 +4992,7 @@ function teken() {
   m.innerHTML = '';
   document.body.classList.remove('prent-vol');
   zoomKnop();
+  wiBoekKop(null);
 
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
   if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
@@ -5067,6 +5148,7 @@ function teken() {
    ONTWERP C (v144): tabbladen, Vandaag, Boeken, Instellingen, grammatica
    ===================================================================== */
 const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const OOG_DICHT = SVG('<path d="M2 11c2.6 3.6 6 5.4 10 5.4s7.4-1.8 10-5.4"/><path d="M5.2 14.2 3.6 16.6M9 16l-.8 2.8M15 16l.8 2.8M18.8 14.2l1.6 2.4"/>');
 const OOG = SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
 const LUID = SVG('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/>');
 const TABS = [
@@ -5168,13 +5250,12 @@ function boekNaam(id) {
 }
 function tekenVandaag() {
   const f = el('div', 'vd');
-  const u = new Date().getHours();
   const naam = Wolk.naam || localStorage.getItem(WIE) || '';
-  f.appendChild(el('h1', 'scherm-kop', (u < 12 ? 'Goedemorgen' : u < 18 ? 'Goedemiddag' : 'Goedenavond') + (naam ? ', ' + esc(naam) : '')));
+  f.appendChild(el('h1', 'scherm-kop', "Assalamu'alaikum" + (naam ? ', ' + esc(naam) : '')));
   f.appendChild(el('p', 'scherm-sub', new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })));
 
   /* ---- verder waar je was ---- */
-  const v = el('div', 'vk');
+  const v = el('div', 'vk vk-verder');
   v.appendChild(el('div', 'vk-lbl', 'Verder waar je was'));
   if (S.laatst === 'gram' && heeftGram()) {
     const G = Gram.LESSEN[gramIdx()], i = Gram.STAPPEN.indexOf(S.gramStap || 'uitleg');
@@ -5200,7 +5281,7 @@ function tekenVandaag() {
   f.appendChild(v);
 
   /* ---- woorden herhalen ---- */
-  const h = el('div', 'vk');
+  const h = el('div', 'vk vk-herh');
   h.appendChild(el('div', 'vk-lbl', 'Woorden herhalen'));
   const R = hhRonde(), n = hhTeDoen(), bezig = R && !R.af && R.klaar > 0;
   const naarHerhaal = () => { TabY.vandaag = window.scrollY; S.scherm = 'herhaal'; teken(); window.scrollTo(0, 0); };
@@ -5229,7 +5310,7 @@ function tekenVandaag() {
   f.appendChild(h);
 
   /* ---- deze week ---- */
-  const w = el('div', 'vk');
+  const w = el('div', 'vk vk-week-blok');
   w.appendChild(el('div', 'vk-lbl', 'Deze week'));
   const nu = hhVandaag(), NAAM = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const rij = el('div', 'vk-week');
@@ -5258,31 +5339,87 @@ function chipKan(id) {
   if (id === 'aby' || id === 'nash') return S.index.boeken.some(b => (REEKSEN.find(r => r.id === id) || { boeken: [] }).boeken.includes(b.id));
   return S.index.boeken.some(b => b.id === id);
 }
+/* v147: de boeken staan als ruggetjes op een plank. Elk ruggetje is één boek
+   (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
+   gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
+const PLANK = [
+  ['Leesboeken', ['qasas', 'qirat', 'gram']],
+  ['Bayna yadayk', REEKSEN[0].boeken],
+  ['Nāshiʾīn', REEKSEN[2].boeken],
+];
+const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', gram: 'قواعد' };
+function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
+function plankKies() {
+  let t = S.boekTab;
+  /* oude waarden: een hele reeks (aby, nash, lees) wordt het boek waar je in zit */
+  if (t === 'aby' || t === 'nash' || t === 'lees') {
+    const r = REEKSEN.find(x => x.id === t);
+    t = r && r.boeken.includes(S.boek) ? S.boek : r ? r.boeken.find(rugKan) : null;
+  }
+  if (!t || !rugKan(t)) t = S.laatst === 'gram' && heeftGram() ? 'gram' : S.boek;
+  return S.boekTab = t;
+}
+function rugVoortgang(id) {
+  if (id === 'gram') { const L = Gram.LESSEN; return L.filter(x => (S.gram[x.id] || {}).o).length / L.length; }
+  const b = S.index.boeken.find(x => x.id === id);
+  return b && b.lessen.length ? b.lessen.filter(L => S.afgerond.has(id + '-' + L.nr)).length / b.lessen.length : 0;
+}
+function tekenPlank(kies) {
+  const kaart = el('div', 'plank');
+  const rij = el('div', 'plank-rij');
+  rij.setAttribute('role', 'tablist');
+  rij.setAttribute('aria-label', 'Kies een boek');
+  for (const [naam, ids] of PLANK) {
+    const boeken = ids.filter(rugKan);
+    if (!boeken.length) continue;
+    const g = el('div', 'plank-groep');
+    const ruggen = el('div', 'plank-ruggen');
+    boeken.forEach((id, i) => {
+      const b = S.index.boeken.find(x => x.id === id) || {};
+      const nr = (b.ondertitel || '').match(/\d+/g) || [];
+      const label = RUG_AR[id] || (reeksVan(id) || {}).id === 'aby' ? (RUG_AR[id] || 'بين يديك') : 'الناشئين';
+      const kort = id === 'gram' || RUG_AR[id] ? '' : nr.join('·');
+      const lengte = id === 'gram' ? 112 : RUG_AR[id] ? 150 : 124 + Math.min(14, Math.round((b.lessen || []).length / 3));
+      const k = el('button', 'rug' + (id === kies ? ' kies' : '') + (id === 'gram' ? ' dun' : ''),
+        (id === (S.laatst === 'gram' ? 'gram' : S.boek) ? '<i class="lint"></i>' : '') +
+        `<span class="rt">${esc(label)}</span><span class="rn">${esc(kort)}</span>` +
+        `<span class="rv"><b style="width:${Math.round(rugVoortgang(id) * 100)}%"></b></span>`);
+      k.style.setProperty('--rk', id === 'gram' ? '#4B5563' : BOEK_KLEUR[id] || '#6B7280');
+      k.style.height = lengte + 'px';
+      /* de twee delen van één boek: het tweede iets donkerder */
+      if (/2$/.test(id) && (reeksVan(id) || {}).id === 'aby') k.classList.add('deel2');
+      k.setAttribute('role', 'tab');
+      k.setAttribute('aria-selected', String(id === kies));
+      k.setAttribute('aria-label', id === 'gram' ? 'Basis grammatica' : (boekNaam(id) || b.titel || id));
+      k.onclick = () => { S.boekTab = id; teken(); window.scrollTo(0, 0); };
+      ruggen.appendChild(k);
+    });
+    g.appendChild(ruggen);
+    g.appendChild(el('div', 'plank-naam', esc(naam)));
+    rij.appendChild(g);
+  }
+  kaart.appendChild(rij);
+  /* het gekozen boek in het midden */
+  requestAnimationFrame(() => {
+    const a = rij.querySelector('.rug.kies');
+    if (a) rij.scrollLeft = a.offsetLeft - rij.clientWidth / 2 + a.offsetWidth / 2;
+  });
+  return kaart;
+}
 function tekenBoeken() {
   const f = el('div', 'boeken');
-  if (!S.boekTab || !chipKan(S.boekTab)) S.boekTab = S.laatst === 'gram' ? 'gram' : chipVan(S.boek);
-  const c = el('div', 'chips');
-  c.setAttribute('role', 'tablist');
-  for (const [id, naam] of CHIPS) {
-    if (!chipKan(id)) continue;
-    const b = el('button', id === S.boekTab ? 'aan' : '', naam);
-    b.setAttribute('aria-selected', String(id === S.boekTab));
-    b.onclick = () => { S.boekTab = id; teken(); window.scrollTo(0, 0); };
-    c.appendChild(b);
-  }
-  f.appendChild(c);
-  requestAnimationFrame(() => { const a = c.querySelector('.aan'); if (a) c.scrollLeft = a.offsetLeft - c.clientWidth / 2 + a.offsetWidth / 2; });
-  const t = S.boekTab;
-  if (t === 'gram') f.appendChild(gramLijst());
-  else if (t === 'qirat' || t === 'qasas') {
-    const blad = el('div', 'blad overzicht');
-    overzichtVanBoek(blad, t, 'h2');
-    blad.insertBefore(el('div', 'ov-uitleg', OV_UITLEG), blad.children[3] || null);
-    f.appendChild(blad);
-  } else {
-    S.reeks = t;
-    f.appendChild(tekenReeks());
-  }
+  const t = plankKies();
+  f.appendChild(tekenPlank(t));
+  if (t === 'gram') { f.appendChild(gramLijst()); return f; }
+  const b = S.index.boeken.find(x => x.id === t) || {};
+  const blad = el('div', 'blad overzicht plank-boek');
+  blad.style.setProperty('--bk', BOEK_KLEUR[t] || 'var(--rubric)');
+  const r = reeksVan(t);
+  const reeksNaam = r && r.id !== 'lees' ? r.naam + ' · ' : '';
+  blad.appendChild(el('div', 'pb-kop', `<span class="pb-n">${esc(reeksNaam + (b.ondertitel || b.titel || ''))}</span>` +
+    (b.titel ? `<span class="ar">${esc(b.titel)}</span>` : '')));
+  overzichtVanBoek(blad, t, 'geen');
+  f.appendChild(blad);
   return f;
 }
 
@@ -5304,6 +5441,9 @@ function tekenInstel() {
   uit.onclick = () => { document.getElementById('btnUit').click(); teken(); melding('Tekstgrootte ' + Math.round((S.zoom || 1) * 100) + '%'); };
   in_.onclick = () => { document.getElementById('btnIn').click(); teken(); melding('Tekstgrootte ' + Math.round((S.zoom || 1) * 100) + '%'); };
   g.appendChild(uit); g.appendChild(in_); z.appendChild(g); k.appendChild(z);
+  /* v147: een korte zin die laat zien hoe groot de Arabische tekst wordt */
+  k.appendChild(el('div', 'ins-vb', `<span class="ar">ذَهَبَ الْوَلَدُ إِلَى الْبَيْتِ.</span>` +
+    `<span class="ins-vb-nl">De jongen ging naar huis. · ${Math.round((S.zoom || 1) * 100)}%</span>`));
   const d = el('div', 'ins-r', '<span id="insDonkerT">Donkere modus</span>');
   const tg = el('button', 'ins-tg');
   tg.setAttribute('role', 'switch'); tg.setAttribute('aria-checked', String(!!S.donker)); tg.setAttribute('aria-labelledby', 'insDonkerT');
@@ -5515,13 +5655,8 @@ function gramLijst() {
   const g = el('div', 'gl');
   g.appendChild(el('div', 'gl-kop', `<b>Basis grammatica</b>${L.length} lessen · uitleg, voorbeelden en oefenen` +
     `<div class="vk-balk"><i style="width:${Math.round(af / L.length * 100)}%"></i></div>`));
-  let groep = 0;
   L.forEach((x, i) => {
-    /* de lessen staan in groepjes: wat je nodig hebt vóór een les van Qaṣaṣ */
-    if (x.qasas && x.qasas !== groep) {
-      groep = x.qasas;
-      g.appendChild(el('div', 'gl-groep', `Vóór Qaṣaṣ les ${groep}`));
-    }
+    /* v147: geen kopjes 'Vóór Qaṣaṣ les N' meer; de volgorde blijft die van Qaṣaṣ */
     const s = S.gram[x.id] || {}, nu = x.id === S.gramLes && !s.o;
     const st = s.st || 0;
     const r = el('button', 'gl-rij', `<span class="n${s.o ? ' v' : nu ? ' nu' : ''}">${s.o ? '✓' : x.nr}</span>` +
@@ -5705,10 +5840,9 @@ if (document.getElementById('btnVoorstel')) document.getElementById('btnVoorstel
   const k = document.getElementById(id);
   if (!k) return;
   k.onclick = () => {
-    const volg = { alle: 'nieuw', nieuw: 'eerder', eerder: 'alle' };
-    WI.zicht = volg[WI.zicht || 'alle'];
+    WI.zicht = zichtVolgende();
     bewaarWI(); teken();
-    melding({ alle: 'Alle woorden gewoon', nieuw: 'Nieuwe woorden blauw', eerder: 'Al gezien: bekend groen, moeilijk rood' }[WI.zicht]);
+    melding(ZICHT_MELD[WI.zicht]);
   };
 });
 ['btnLees', 'btnLeesMob'].forEach(id => {
