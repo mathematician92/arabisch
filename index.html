@@ -968,7 +968,11 @@ body.donker .ov-les.af{background:#4d5a44;border-color:#4d5a44}
 .wi-kn.aan{background:var(--ink);color:var(--card);border-color:var(--ink)}
 /* ---- v147 Mijn woorden: telling + schakelaar, zachte knoppen ---- */
 .wi-subrij{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
-.wi-subrij .sub{margin:0!important;flex:1 1 auto;min-width:0}
+.wi-subrij .sub{display:none}
+.wi-tel{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 7px;border-radius:11px;
+  background:color-mix(in srgb,var(--rubric) 14%,var(--card));color:var(--rubric);font:700 12.5px/1 'IBM Plex Sans',system-ui,sans-serif;
+  letter-spacing:0;vertical-align:2px;margin-left:6px;font-variant-numeric:tabular-nums}
+.wi-subrij .wi-tel{margin-left:0}
 .wi-tg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;flex:none;white-space:nowrap;text-transform:none;letter-spacing:0;font-weight:500;margin:0}
 .wi-schak{width:42px;height:25px;border-radius:13px;background:#CDD2D9;position:relative;padding:0;border:0;transition:background .2s;flex:none}
 .wi-schak::after{content:'';position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;
@@ -984,23 +988,52 @@ body.donker .wi-neu{--nb:#161A20;--nd:#0B0D11;--nl:#232932}
   transition:box-shadow .18s,color .18s;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wn-nl{flex:1 1 0;min-width:0}
 .wn-ar{flex:0 0 44px;font-family:'Scheherazade New',serif;font-size:20px;font-weight:400;padding-bottom:5px}
-.wn.aan{box-shadow:inset 4px 4px 8px var(--nd),inset -4px -4px 8px var(--nl);color:var(--wk)}
+.wn.aan{box-shadow:inset 4px 4px 8px var(--nd),inset -4px -4px 8px var(--nl),0 0 0 2px var(--wk);color:var(--wk);
+  background:color-mix(in srgb,var(--wk) 7%,var(--nb))}
 .wn-ar.aan{font-weight:700}
 .wn-bekend{--wk:var(--groen)}.wn-moei{--wk:var(--moei)}
 .wn-ism{--wk:var(--ism)}.wn-fil{--wk:var(--fil)}.wn-harf{--wk:var(--harf)}
 body.donker .wn-ism{--wk:var(--ink)}body.donker .wn-fil{--wk:#E07A86}body.donker .wn-harf{--wk:#6FB3C4}
 .wn-lijn{width:1px;height:30px;background:var(--nd);flex:none;margin:0 -2px}
-@media(max-width:360px){.wi-neu{gap:10px 8px;flex-wrap:wrap}.wn-lijn{display:none}.wn-nl{flex:1 1 40%}.wn-ar{flex:1 1 25%}}
+/* altijd op één regel: op een smalle telefoon krimpen de knoppen mee */
+@media(max-width:420px){
+  .wi-neu{gap:clamp(5px,1.9vw,10px);padding-left:12px;padding-right:12px}
+  .wn{height:clamp(38px,11vw,44px);border-radius:12px;font-size:clamp(11.5px,3.4vw,13.5px)}
+  .wn-ar{flex:0 0 clamp(34px,10.5vw,44px);font-size:clamp(17px,5vw,20px)}
+  .wn-lijn{margin:0 -1px}
+}
 .wn{white-space:nowrap}
 .mob-extra{display:none}
 @media(max-width:699px){
   .wi-blad .wi-boek{display:none}
-  body:not(.prent-vol) header .mobbalk .mob-extra:not([hidden]){display:flex;flex:0 1 auto;min-width:0}
-  .mob-boek{max-width:46vw;height:34px;border:1px solid var(--line);border-radius:17px;background:var(--card);color:var(--ink);
-    font:500 13px 'IBM Plex Sans',system-ui,sans-serif;padding:0 26px 0 12px;text-overflow:ellipsis;
-    -webkit-appearance:none;appearance:none;
-    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-    background-position:calc(100% - 14px) 15px,calc(100% - 10px) 15px;background-size:4px 4px;background-repeat:no-repeat}
+  /* v147: telefoon — zoeken achter het vergrootglas, de telling weg, Op wortel rechts */
+  .wi-blad .wi-balk.zoek-dicht{display:none}
+  .wi-blad .wi-balk{margin-bottom:10px}
+  .wi-subrij{display:none}
+  .wi-blad .wi-balk.zoek-dicht+.wi-neu{margin-top:-14px;border-radius:16px 16px 0 0}
+  body[data-scherm=lijst] .mob-titel{flex:none!important;font-size:17px}
+  body[data-scherm=lijst] .mob-extra{flex:1 1 auto!important;justify-content:flex-end}
+  .mob-extra .wi-tg-kop{gap:5px;font-size:12px}
+  .mob-extra .mob-boek{flex:0 1 auto;max-width:none!important;padding:0 24px 0 10px}
+  .mob-extra .mob-boek::after{right:10px}
+  .mob-zoek{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:34px;border:1px solid var(--line);
+    border-radius:17px;background:var(--card);color:var(--ink)}
+  .mob-zoek svg{width:19px;height:19px}
+  .mob-zoek.aan{background:color-mix(in srgb,var(--rubric) 14%,var(--card));border-color:var(--rubric);color:var(--rubric)}
+  body[data-scherm=lijst] .mob-titel{flex:0 1 auto}
+  body[data-scherm=lijst] .mobbalk{justify-content:space-between}
+  .wi-neu{margin-left:-12px!important;margin-right:-12px!important}
+  body:not(.prent-vol)[data-scherm=lijst] header .mobbalk .mob-extra:not([hidden]){gap:6px}
+  .wi-tg-kop{gap:6px;font-size:12.5px;color:var(--ink-2)}
+  .wi-tg-kop .wi-schak{width:36px;height:22px}.wi-tg-kop .wi-schak::after{width:16px;height:16px}
+  .wi-tg-kop .wi-schak[aria-checked="true"]::after{transform:translateX(14px)}
+  body:not(.prent-vol) header .mobbalk .mob-extra:not([hidden]){display:flex;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
+  .mob-boek{position:relative;display:flex;align-items:center;max-width:36vw;min-width:0;height:34px;border:1px solid var(--line);border-radius:17px;
+    background:var(--card);color:var(--ink);font:500 13px 'IBM Plex Sans',system-ui,sans-serif;padding:0 28px 0 12px}
+  .mob-boek>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .mob-boek::after{content:'';position:absolute;right:12px;top:13px;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+  @media(max-width:360px){.wi-tg-kop>span{display:none}body[data-scherm=lijst] .mob-titel{font-size:15px;letter-spacing:0}.mob-boek{max-width:31vw;font-size:12.5px;padding:0 24px 0 10px}.mob-boek::after{right:10px}}
+  .mob-boek-kies{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 }
 /* De letterbalk blijft onder de kop hangen en schuift zijwaarts in plaats van
    af te breken: achtentwintig letters passen op een telefoon niet op één regel,

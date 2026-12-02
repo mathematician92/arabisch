@@ -4193,16 +4193,31 @@ function sorteersleutel(s) {
 }
 
 /* v147: op de telefoon staat "Alle boeken" rechtsboven in de balk naast de titel */
-function wiBoekKop(bron) {
+let ZoekOpen = false;
+function wiBoekKop(bron, extra) {
   const plek = document.getElementById('mobExtra');
   if (!plek) return;
   plek.innerHTML = '';
   if (!bron) { plek.hidden = true; return; }
+  /* het knopje toont de naam met de reeks erbij (een gewone keuzelijst toont
+     alleen 'Boek 1'); de echte keuzelijst ligt er onzichtbaar overheen */
   const k = bron.cloneNode(true);
-  k.className = 'mob-boek';
+  k.className = 'mob-boek-kies';
   k.value = bron.value;
+  k.setAttribute('aria-label', 'Filter op boek');
   k.onchange = () => { S.wi.boek = k.value; teken(); };
-  plek.appendChild(k);
+  const id = bron.value, rk = reeksVan(id);
+  const b = S.index.boeken.find(x => x.id === id);
+  /* kort, want de balk is smal: 'Bayna 2·1', 'Nāshiʾīn 2', 'Qaṣaṣ' */
+  const nrs = ((b && b.ondertitel) || '').match(/\d+/g) || [];
+  const tekst = id === 'alles' || !b ? 'Alles'
+    : (rk || {}).id === 'aby' ? 'Bayna ' + nrs.join('·')
+    : (rk || {}).id === 'nash' ? 'Nāshiʾīn ' + nrs.join('')
+    : { qasas: 'Qaṣaṣ', qirat: 'Qirāʾa' }[id] || b.ondertitel || b.titel;
+  const w = el('span', 'mob-boek', `<span>${esc(tekst)}</span>`);
+  w.appendChild(k);
+  for (const x of [].concat(extra || [])) plek.appendChild(x);
+  plek.appendChild(w);
   plek.hidden = false;
 }
 function wiKnoppen(veld, opties) {
@@ -4356,7 +4371,7 @@ function tekenIndex() {
     const k = sorteersleutel(e.lemma);
     if (wi.zoek.trim() && !k.includes(zoekAr) &&
         !(e.nl || '').toLowerCase().includes(zoekNl)) continue;
-    if (wi.soort !== 'alles' && e.cat !== wi.soort) continue;
+    if (wi.soort !== 'alles' && wi.soort.split(',').length < 3 && !wi.soort.split(',').includes(e.cat)) continue;
     if (wi.soort === 'fil') {
       /* wazn: 'I' is heel wazn I, 'I-u' / 'I-i' / 'I-a' één باب daarvan */
       const wz = waznVan(e), bab = babVan(e);
@@ -4384,19 +4399,43 @@ function tekenIndex() {
         (() => { const st = [...S.moeilijk].filter(i => S.gekend.has(i)).length;
           return st ? `, waarvan ${st} met een stip: die staan ook op je moeilijke lijst.` : '.'; })();
   /* v147: Op wortel is een schakelaar naast de telling */
+  /* v147: geen zin met het aantal meer, alleen het getal: hoeveel woorden er
+     nu in de lijst staan. Op de telefoon naast de titel bovenin, op een groot
+     scherm hier. */
   const subRij = el('div', 'wi-subrij');
-  subRij.appendChild(sub);
-  const tg = el('label', 'wi-tg', '<span>Op wortel</span>');
-  const tgk = el('button', 'wi-schak');
-  tgk.setAttribute('role', 'switch'); tgk.setAttribute('aria-checked', String(wi.op === 'wortel'));
-  tgk.setAttribute('aria-label', 'Op wortel');
-  tg.onclick = e => { e.preventDefault(); wi.op = wi.op === 'wortel' ? 'woord' : 'wortel'; teken(); };
-  tg.appendChild(tgk);
-  subRij.appendChild(tg);
+  const tel = rijen.length;
+  subRij.appendChild(el('span', 'wi-tel', String(tel)));
+  const mt = document.getElementById('mobTitel');
+  if (mt) { mt.innerHTML = `Woorden <span class="wi-tel" aria-label="${tel} woorden in de lijst">${tel}</span>`; }
+  /* de schakelaar staat op de telefoon in de balk bovenaan (wiBoekKop),
+     op een groot scherm hier naast de telling */
+  const maakTg = (tekst, cls) => {
+    const tg = el('label', 'wi-tg ' + cls, `<span>${tekst}</span>`);
+    const tgk = el('button', 'wi-schak');
+    tgk.setAttribute('role', 'switch'); tgk.setAttribute('aria-checked', String(wi.op === 'wortel'));
+    tgk.setAttribute('aria-label', 'Op wortel');
+    tg.onclick = e => { e.preventDefault(); wi.op = wi.op === 'wortel' ? 'woord' : 'wortel'; teken(); };
+    tg.appendChild(tgk);
+    return tg;
+  };
+  subRij.appendChild(maakTg('Op wortel', 'wi-tg-blad'));
   blad.appendChild(subRij);
+  /* v147: op de telefoon staat bovenin een vergrootglas; de zoekbalk komt pas
+     tevoorschijn als je erop tikt (of als er al iets gezocht wordt) */
+  const zoekOpen = ZoekOpen || !!wi.zoek.trim();
+  const zk = el('button', 'mob-zoek' + (zoekOpen ? ' aan' : ''),
+    SVG('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'));
+  zk.setAttribute('aria-label', zoekOpen ? 'Zoeken sluiten' : 'Zoeken');
+  zk.setAttribute('aria-expanded', String(zoekOpen));
+  zk.onclick = () => {
+    if (zoekOpen) { ZoekOpen = false; wi.zoek = ''; teken(); return; }
+    ZoekOpen = true; teken();
+    const nw = document.querySelector('.wi-balk input'); if (nw) nw.focus();
+  };
+  const tgKop = [zk, maakTg('Wortel', 'wi-tg-kop')];
 
   /* ---- de knoppenbalk ---- */
-  const balk = el('div', 'wi-balk');
+  const balk = el('div', 'wi-balk' + (zoekOpen ? '' : ' zoek-dicht'));
   const zoek = document.createElement('input');
   zoek.type = 'text'; zoek.value = wi.zoek;
   zoek.placeholder = 'Zoek in het Arabisch of Nederlands';
@@ -4419,17 +4458,27 @@ function tekenIndex() {
   const bk = el('select', 'les-kies wi-boek');
   bk.setAttribute('aria-label', 'Filter op boek');
   bk.style.marginLeft = '0';
-  for (const [waarde, tekst] of [['alles', 'Alle boeken'],
-       ...S.index.boeken.map(b => [b.id, b.ondertitel || b.titel])]) {
+  /* v147: de boeken van een reeks onder de naam van die reeks */
+  const optie = (doel, waarde, tekst) => {
     const o = document.createElement('option');
     o.value = waarde; o.textContent = tekst;
     if (wi.boek === waarde) o.selected = true;
-    bk.appendChild(o);
+    doel.appendChild(o);
+  };
+  optie(bk, 'alles', 'Alle boeken');
+  const reeksGroep = {};
+  const losEerst = [...S.index.boeken].sort((x, y) => ((reeksVan(x.id) || {}).id !== 'lees') - ((reeksVan(y.id) || {}).id !== 'lees'));
+  for (const b of losEerst) {
+    const rk = reeksVan(b.id);
+    if (rk && rk.id !== 'lees') {
+      if (!reeksGroep[rk.id]) { reeksGroep[rk.id] = document.createElement('optgroup'); reeksGroep[rk.id].label = rk.naam; bk.appendChild(reeksGroep[rk.id]); }
+      optie(reeksGroep[rk.id], b.id, b.ondertitel || b.titel);
+    } else optie(bk, b.id, b.ondertitel || b.titel);
   }
   bk.onchange = () => { wi.boek = bk.value; teken(); };
   balk.appendChild(bk);
   blad.appendChild(balk);
-  wiBoekKop(bk);
+  wiBoekKop(bk, tgKop);
 
   /* ---- v147: één rij zachte knoppen: Bekend, Moeilijk | اسم فعل حرف ----
      Ingedrukt = in het vlak en in de eigen kleur. Niets ingedrukt = alles. */
@@ -4443,11 +4492,19 @@ function tekenIndex() {
     b.onclick = klik;
     neu.appendChild(b);
   };
+  const soorten = wi.soort === 'alles' ? [] : wi.soort.split(',');
   nk('Bekend', bek, 'wn-nl wn-bekend', () => zetBereik(!bek, moe));
   nk('Moeilijk', moe, 'wn-nl wn-moei', () => zetBereik(bek, !moe));
   neu.appendChild(el('span', 'wn-lijn'));
   for (const [code, ar] of [['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']])
-    nk(ar, wi.soort === code, 'wn-ar wn-' + code, () => { wi.soort = wi.soort === code ? 'alles' : code; teken(); });
+    nk(ar, soorten.includes(code), 'wn-ar wn-' + code, () => {
+      /* v147: meer soorten tegelijk; alle drie of geen = alles */
+      const nw = soorten.includes(code) ? soorten.filter(x => x !== code) : [...soorten, code];
+      const rij = ['ism', 'fil', 'harf'].filter(x => nw.includes(x));
+      /* alle drie ingedrukt blijft zichtbaar ingedrukt, maar filtert niets weg */
+      wi.soort = !rij.length ? 'alles' : rij.join(',');
+      teken();
+    });
   blad.appendChild(neu);
 
   /* ---- bij werkwoorden de wazn ---- */
@@ -5158,7 +5215,7 @@ const TABS = [
   ['woorden', 'Woorden', '<path d="M4 6h16M4 12h16M4 18h10"/>'],
   ['instel', 'Instellingen', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
 ];
-const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Mijn woorden', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
+const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
 const tabVan = sc => sc === 'les' || sc === 'gram' ? 'les' : sc === 'lijst' ? 'woorden' : sc === 'herhaal' ? 'vandaag' : sc;
 const TabY = {};
 const heeftGram = () => typeof Gram !== 'undefined';
@@ -5344,8 +5401,8 @@ function chipKan(id) {
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
   ['Leesboeken', ['qasas', 'qirat', 'gram']],
-  ['Bayna yadayk', REEKSEN[0].boeken],
-  ['Nāshiʾīn', REEKSEN[2].boeken],
+  [REEKSEN[0].naam, REEKSEN[0].boeken],
+  [REEKSEN[2].naam, REEKSEN[2].boeken],
 ];
 const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
@@ -5402,7 +5459,9 @@ function tekenPlank(kies) {
   /* het gekozen boek in het midden */
   requestAnimationFrame(() => {
     const a = rij.querySelector('.rug.kies');
-    if (a) rij.scrollLeft = a.offsetLeft - rij.clientWidth / 2 + a.offsetWidth / 2;
+    if (!a) return;
+    const ra = a.getBoundingClientRect(), rr = rij.getBoundingClientRect();
+    rij.scrollLeft += ra.left - rr.left - rr.width / 2 + ra.width / 2;
   });
   return kaart;
 }
