@@ -1321,12 +1321,38 @@ body.prent-vol{padding-bottom:0}
 .gl-rij .s i{font-style:normal;color:var(--line)}
 .gl-groep{padding:14px 18px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--rubric);border-bottom:1px solid var(--line)}
 .gl-rij .t .ar,.gram-tip .ar{font-family:'Scheherazade New',serif;font-size:1.2em;line-height:1}
-/* tip in een les van Qaṣaṣ: eerst even grammatica */
-.gram-tip{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--rubric);border-radius:10px;padding:12px 14px;margin:0 0 14px;font-size:14px;color:var(--ink-2)}
-.gram-tip b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
-.gt-knop{display:flex;gap:10px;align-items:center;margin-top:10px}
+/* tip in een les van Qaṣaṣ: de grammatica voor deze les, als rij kaartjes */
+.gram-tip{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--rubric);border-radius:10px;padding:12px 0 12px 14px;margin:0 0 14px;font-size:14px;color:var(--ink-2)}
+.gram-tip .gt-t{padding-right:14px}
+.gram-tip .gt-t b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.gt-rij{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px 0 8px;padding:2px 14px 4px 1px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gt-rij::-webkit-scrollbar{display:none}
+.gt-k{flex:0 0 150px;scroll-snap-align:start;display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.gt-k.op{border-color:var(--rubric);box-shadow:0 0 0 1px var(--rubric)}
+.gt-k .n{font-size:11px;color:var(--rubric);font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.gt-k .ti{font-weight:600;margin:4px 0 6px;min-height:36px;line-height:1.3}
+.gt-k .ti .ar{font-family:'Scheherazade New',serif;font-size:1.3em;line-height:1}
+.gt-k .s{display:flex;justify-content:space-between;color:var(--ink-2);font-size:12px;margin-top:auto}
+.gt-k .s b{color:var(--groen);font-weight:600}
+.gt-stip{display:flex;gap:5px;justify-content:center;margin:0 14px 10px 0}
+.gt-stip i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:.2s}
+.gt-stip i.a{width:16px;background:var(--rubric)}
+.gt-knop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-right:14px}
 .gt-knop .knop{margin:0}
-.gt-weg{background:none;border:0;color:var(--ink-2);font:inherit;font-size:14px;padding:8px 10px;cursor:pointer}
+.gt-knop .knop2{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;padding:9px 12px;cursor:pointer}
+.gt-knop .knop2[hidden]{display:none}
+.gram-tip .gt-t{position:relative}
+.gt-weg{position:absolute;top:-6px;right:6px;background:none;border:0;color:var(--ink-2);font:inherit;font-size:13px;padding:6px 8px;cursor:pointer}
+.gram-tip .gt-t b{padding-right:70px}
+#mobTitel.lang{font-size:15px}
+/* Waar staat het? */
+.gz-balk{position:sticky;top:var(--kop-h,56px);z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--rubric);color:#fff;border-radius:10px;padding:8px 8px 8px 14px;margin:0 0 12px;font-size:14px}
+.gz-balk .ar{font-family:'Scheherazade New',serif;font-size:1.3em;line-height:1}
+.gz-balk button{margin-left:auto;background:none;color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:8px;font:inherit;font-size:13px;padding:5px 10px;cursor:pointer}
+.tekst .w.gz{background:color-mix(in srgb,var(--rubric) 20%,transparent);box-shadow:inset 0 -2px 0 var(--rubric);border-radius:4px}
+/* uitstapje naar de grammatica: altijd een weg terug */
+.uitstap-balk{position:sticky;top:var(--kop-h,56px);z-index:5;display:flex;align-items:center;gap:8px;width:100%;background:color-mix(in srgb,var(--rubric) 10%,var(--card));border:1px solid color-mix(in srgb,var(--rubric) 25%,var(--line));color:var(--rubric);border-radius:10px;padding:11px 14px;margin:0 0 12px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
+.uitstap-balk small{margin-left:auto;color:var(--ink-2);font-weight:400;font-size:12px}
 
 /* ---- Instellingen ---- */
 .ins{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:2px 18px;margin:0 0 14px}

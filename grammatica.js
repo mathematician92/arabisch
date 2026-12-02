@@ -101,6 +101,7 @@ function eind() {
   requestAnimationFrame(() => requestAnimationFrame(() => $('#rc').style.strokeDashoffset = C * (1 - p)));
   $('#opn').onclick = () => { vi = 0; goed = 0; vraag(); };
   $('#volg').onclick = () => volg ? (H.volgende ? H.volgende(LI + 1) : open(LI + 1)) : (H.lijst && H.lijst());
+  if (H.eind) H.eind($('#oefplek').querySelector('.knoppen'), volg);
   scrollTo(0, 0);
 }
 function bind() {

@@ -34,7 +34,7 @@ const S = {
   scherm: 'les',   // 'vandaag', 'les', 'gram', 'boeken', 'lijst', 'instel' of 'herhaal'
   dagen: new Set(),  // dagnummers waarop je iets hebt geoefend (Vandaag: deze week)
   gram: {},          // basis grammatica: {les-id: {u, v, o: stap af; st: sterren}}
-  gramLes: 'al', gramStap: 'uitleg',
+  gramLes: 'al', gramStap: 'uitleg', uitstap: null,   // uitstap: {boek, les} als je vanuit een les even naar de grammatica ging
   laatst: 'les',     // waar 'Verder waar je was' en de tab Les heen gaan: 'les' of 'gram'
   wi: { bereik: 'gekend', boek: 'alles', op: 'woord', zoek: '', soort: 'alles', wazn: 'alles', zwak: 'alles' },
 };
@@ -136,7 +136,7 @@ function pak() {
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
     dagen: [...S.dagen].sort((a, b) => a - b).slice(-120),
-    gram: S.gram || {}, gramLes: S.gramLes || 'al', gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
+    gram: S.gram || {}, uitstap: S.uitstap || null, gramLes: S.gramLes || 'al', gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
     /* Wat je in stap 1 of 6 hebt aangetikt is nog niet vastgelegd — dat
        gebeurt pas met de knop onderaan. Toch bewaren we het, met een merkje
        erbij van welke les en welke stap het was, zodat een onderbroken
@@ -158,7 +158,7 @@ function zet(r) {
   S.herhBron = r.herhBron || {};
   S.dagen = new Set(r.dagen || []);
   S.gram = gramMig(r.gram);
-  S.gramLes = gramLesMig(r.gramLes); S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
+  S.gramLes = gramLesMig(r.gramLes); S.uitstap = r.uitstap || null; S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
   S.gewist = r.gewist || 0;
@@ -231,7 +231,7 @@ function samenvoeg(a, b) {
     herhBron: Object.assign({}, b.herhBron, a.herhBron),
     dagen: unie(a.dagen, b.dagen),
     gram: hoogste(gramMig(a.gram), gramMig(b.gram)),
-    gramLes: gramLesMig(nieuwste.gramLes), gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
+    gramLes: gramLesMig(nieuwste.gramLes), uitstap: nieuwste.uitstap || null, gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
     geklikt: nieuwste.geklikt || [], geklikVoor: nieuwste.geklikVoor || '',
@@ -541,7 +541,7 @@ async function laadLes(boek, nr) {
 
 async function gaNaar(boek, nr) {
   Stem.stop(); Opname.stop();
-  S.scherm = 'les'; S.laatst = 'les';
+  S.scherm = 'les'; S.laatst = 'les'; S.uitstap = null; GZ = null;
   S.boek = boek; S.les = nr; S.stap = 0; S.zin = 0; S.open = 0; S.klaar = false;
   S.geklikt = new Set(); S.vraag = null; S.antwoord = null;
   document.getElementById('main').innerHTML =
@@ -860,6 +860,7 @@ function tekenKop() {
   hhKnop();
   /* de smalle balk op de telefoon */
   zetTitel(S.scherm === 'les' ? esc(titelVanLes()) : null);
+  { const mt = document.getElementById('mobTitel'); if (mt) mt.classList.remove('lang'); }
   /* knop Alle / Nieuw / Eerder: alleen waar de lestekst gelezen wordt */
   const ZICHT_NAAM = { alle: 'Alle', nieuw: 'Nieuw', eerder: 'Al gezien' };
   const zichtTekst = { alle: 'Alle woorden gewoon', nieuw: 'Nieuwe woorden blauw', eerder: 'Al gezien: bekend groen, moeilijk rood' };
@@ -1261,6 +1262,7 @@ function vragenIndeling(zinnen, kopTitel) {
 }
 
 function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
+  const gzId = gzAan(), gzT = gzId ? GRAM_TEL[gzId] : null;
   const blad = el('div', 'blad');
   if (sub) blad.appendChild(el('p', 'sub', sub));
   const t = el('div', 'tekst');
@@ -1338,6 +1340,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
          voor het voorlezen en het opzoeken. */
       const vorm = w.u || w.w;
       s.dataset.k = zi + '.' + wi;      /* voor de opname: welk woord klinkt */
+      if (gzT && gzT(w)) s.classList.add('gz');
       if (gl) {
         s.innerHTML = `<span class="gw">${esc(vorm)}</span><span class="glos">${esc(gl.nl)}</span>`;
       } else {
@@ -4916,7 +4919,7 @@ function teken() {
   if (S.scherm === 'vandaag') { m.appendChild(tekenVandaag()); return; }
   if (S.scherm === 'boeken') { m.appendChild(tekenBoeken()); return; }
   if (S.scherm === 'instel') { m.appendChild(tekenInstel()); return; }
-  if (S.scherm === 'gram') { m.appendChild(tekenGram()); return; }
+  if (S.scherm === 'gram') { if (inUitstap()) m.appendChild(uitstapBalk()); m.appendChild(tekenGram()); return; }
 
   const L = les(S.les);
   const sp = splitsLes(S.les);
@@ -4944,7 +4947,8 @@ function teken() {
       maakPrent(blad, L.prent, { tel: telTekst, verder: klaarMetLezen, wis: S.geklikt.size ? wisAlles : null });
       m.appendChild(blad);
     } else {
-      const gt = gramTip(); if (gt) m.appendChild(gt);
+      const gz = gramZieBalk(L); if (gz) m.appendChild(gz);
+      else { const gt = gramTip(L); if (gt) m.appendChild(gt); }
       if (prentKan(L)) m.appendChild(prentSchakel());
       const tel = el('div', 'balk-tekst');
       tel.style.marginTop = '16px';
@@ -5346,29 +5350,161 @@ function gramLesMig(x) {
   if (typeof x === 'number' || /^\d+$/.test(String(x))) return OUDE_GRAM[+x] || 'al';
   return x || 'al';
 }
-/* De eerste grammaticales die je nog niet hebt gedaan en die je nodig hebt
-   voor deze les van Qaṣaṣ (of null). */
-function gramNodig() {
-  if (!heeftGram() || S.boek !== 'qasas') return null;
-  return Gram.LESSEN.find(x => x.qasas && x.qasas <= S.les && !(S.gram[x.id] || {}).o) || null;
+/* De grammaticalessen die je nodig hebt voor deze les van Qaṣaṣ. */
+function gramVoorLes() {
+  if (!heeftGram() || S.boek !== 'qasas') return [];
+  return Gram.LESSEN.filter(x => x.qasas && x.qasas <= S.les);
 }
+const gramAf = x => !!(S.gram[x.id] || {}).o;
+
+/* Waar staat het? Alleen voor de lessen die je in een woord zeker kunt
+   aanwijzen. 'Het … van …', het beschrijvende woord, de zin, niet en de
+   kleine woordjes gaan over meer woorden samen of zijn niet eenduidig: die
+   krijgen geen telling en geen knop. */
+const GKAAL = t => (t || '').replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا');
+function wwVormen(w, tijd, wie) {
+  const uit = [];
+  for (const id of w.ids) {
+    const e = lem(id);
+    if (!e || e.cat !== 'fil' || !e.tabel || !e.tabel[tijd]) continue;
+    for (const [p, v] of Object.entries(e.tabel[tijd])) if (!wie || wie.includes(p)) uit.push(GKAAL(v));
+  }
+  return uit;
+}
+function wwTreft(w, tijd, wie) {
+  const v = wwVormen(w, tijd, wie);
+  if (!v.length) return false;
+  let k = GKAAL(w.w);
+  if (w.ids.includes('wa') || w.ids.includes('fa')) k = k.replace(/^[وف]/, '');
+  const achter = w.ids.some(i => i[0] === '_');
+  return v.some(f => f && (k === f ||
+    /* -oe(n) met de alif van de aanvoegende wijs: يَسْجُدُوا */
+    (f.endsWith('ون') && k === f.slice(0, -1) + 'ا') ||
+    /* met een aanhangsel erachter: يَذْكُرُهُمْ, فَعَلَهُ */
+    (achter && f.length >= 3 && k.startsWith(f.replace(/ا$/, '')) && k.length - f.length <= 4)));
+}
+const VERL_EEN = ['هو', 'هي', 'أنا', 'أنت', 'أنتِ'];
+const VERL_MEER = ['نحن', 'أنتم', 'أنتن', 'هم', 'هن'];
+const isWw = w => w.ids.some(i => (lem(i) || {}).cat === 'fil');
+const GRAM_TEL = {
+  al: w => w.ids.includes('al'),
+  ta: w => GKAAL(w.w).includes('ة'),
+  hadha: w => w.ids.includes('hadha') || w.ids.includes('hadhih'),
+  wa: w => ['wa', 'fa', 'bi', 'li', 'ka'].some(i => w.ids.includes(i)),
+  nu: w => wwTreft(w, 'المضارع'),
+  kana: w => w.ids.includes('kan'),
+  /* إِنَّهُ, أَنَّهَا: geen 'zijn/haar', die tellen niet mee */
+  bezit: w => w.ids.some(i => i[0] === '_') && !isWw(w) && !w.ids.some(i => /^(inna|anna|lakinna|kaanna|laalla)/.test(i)),
+  verl1: w => wwTreft(w, 'الماضي', VERL_EEN),
+  verl2: w => wwTreft(w, 'الماضي', VERL_MEER),
+  obj: w => w.ids.some(i => i[0] === '_') && isWw(w),
+};
+const gramKanTellen = id => !!GRAM_TEL[id];
+function gramTel(L, id) {
+  const t = GRAM_TEL[id];
+  if (!t || !L) return 0;
+  let n = 0;
+  for (const z of L.zinnen) for (const w of z.woorden) if (w.ids && w.ids.length && t(w)) n++;
+  return n;
+}
+/* aanwijzen in de tekst: welke les, voor welke les van Qaṣaṣ (niet bewaard) */
+let GZ = null;
+const gzAan = () => GZ && GZ.sleutel === lesSleutel() && S.stap === 0 && S.scherm === 'les' ? GZ.id : null;
+
 const GTIP = 'qiraa.gramtip';
 function gramTipWeg() { try { return JSON.parse(localStorage.getItem(GTIP) || '[]'); } catch (e) { return []; } }
-function gramTip() {
-  const G = gramNodig();
-  if (!G || gramTipWeg().includes(S.les)) return null;
+let gramTipI = null;   /* welk kaartje je bekeek */
+function gramTip(L) {
+  const alle = gramVoorLes();
+  const open = alle.filter(x => !gramAf(x));
+  if (!open.length || gramTipWeg().includes(S.les)) return null;
   const d = el('div', 'gram-tip');
-  d.appendChild(el('div', 'gt-t', `<b>Eerst even grammatica</b>Les ${G.nr} · ${arSpan(esc(G.titel))}. Die heb je nodig voor deze les.`));
-  const k = el('button', 'knop', 'Naar de grammatica');
-  k.onclick = () => openGram(Gram.LESSEN.indexOf(G));
-  const w = el('button', 'gt-weg', 'Later');
+  const af = alle.length - open.length;
+  d.appendChild(el('div', 'gt-t', `<b>Grammatica voor deze les</b>${alle.length} korte ${alle.length === 1 ? 'les' : 'lessen'}` +
+    (af ? ` · ${af} af` : '') + ' · swipe om ze allemaal te zien'));
+  const rij = el('div', 'gt-rij');
+  const stip = el('div', 'gt-stip');
+  let kies = alle.findIndex(x => x.id === gramTipI);
+  if (kies < 0) kies = alle.indexOf(open[0]);
+  const knop = el('button', 'knop'), waar = el('button', 'knop2 gt-waar', 'Waar staat het?');
+  const zet = i => {
+    kies = i; gramTipI = alle[i].id;
+    [...rij.children].forEach((c, j) => c.classList.toggle('op', j === i));
+    [...stip.children].forEach((c, j) => c.classList.toggle('a', j === i));
+    knop.textContent = 'Begin grammatica les ' + alle[i].nr;
+    waar.hidden = !gramKanTellen(alle[i].id) || !gramTel(L, alle[i].id);
+  };
+  alle.forEach((x, i) => {
+    const n = gramKanTellen(x.id) ? gramTel(L, x.id) : 0;
+    const k = el('button', 'gt-k' + (gramAf(x) ? ' af' : ''),
+      `<span class="n">Les ${x.nr}</span><span class="ti">${arSpan(esc(x.titel))}</span>` +
+      `<span class="s"><span>${gramAf(x) ? '<b>✓ af</b>' : ''}</span><span>${n ? n + '× hier' : ''}</span></span>`);
+    k.onclick = () => zet(i);
+    rij.appendChild(k);
+    stip.appendChild(el('i'));
+  });
+  /* swipen: het kaartje dat het meest in beeld staat wordt gekozen */
+  let wacht = null;
+  rij.addEventListener('scroll', () => {
+    clearTimeout(wacht);
+    wacht = setTimeout(() => {
+      const r = rij.getBoundingClientRect();
+      let best = 0, bd = 1e9;
+      [...rij.children].forEach((c, j) => { const q = c.getBoundingClientRect(); const dd = Math.abs(q.left - r.left); if (dd < bd) { bd = dd; best = j; } });
+      if (best !== kies) zet(best);
+    }, 120);
+  }, { passive: true });
+  d.appendChild(rij); d.appendChild(stip);
+  knop.onclick = () => gramUitstap(Gram.LESSEN.indexOf(alle[kies]));
+  waar.onclick = () => {
+    GZ = { id: alle[kies].id, sleutel: lesSleutel() };
+    teken(); window.scrollTo(0, 0);
+  };
+  const w = el('button', 'gt-weg', 'Later ✕');
   w.onclick = () => {
     try { localStorage.setItem(GTIP, JSON.stringify([...gramTipWeg(), S.les].slice(-300))); } catch (e) {}
     d.remove();
   };
-  const r = el('div', 'gt-knop'); r.appendChild(k); r.appendChild(w);
+  const r = el('div', 'gt-knop'); r.appendChild(knop); r.appendChild(waar);
   d.appendChild(r);
+  d.querySelector('.gt-t').prepend(w);
+  zet(kies);
+  /* het gekozen kaartje in beeld, zonder de pagina te laten springen */
+  requestAnimationFrame(() => { const c = rij.children[kies]; if (c) rij.scrollLeft = c.offsetLeft - rij.offsetLeft; });
   return d;
+}
+/* de balk boven de tekst als je aanwijst waar iets staat */
+function gramZieBalk(L) {
+  const id = gzAan();
+  if (!id) return null;
+  const G = Gram.LESSEN.find(x => x.id === id);
+  const b = el('div', 'gz-balk', `<span>Les ${G.nr} · ${arSpan(esc(G.kort))}</span><span><b>${gramTel(L, id)}×</b> in deze les</span>`);
+  const x = el('button', null, '✕ sluiten');
+  x.onclick = () => { GZ = null; teken(); };
+  b.appendChild(x);
+  return b;
+}
+
+/* Een uitstapje: vanuit een les van Qaṣaṣ even naar de grammatica. Je blijft
+   in je les (de tab Les, de kop zegt waar je vandaan komt) en kunt altijd terug. */
+function gramUitstap(i) {
+  S.uitstap = { boek: S.boek, les: S.les };
+  S.lesY = window.scrollY;
+  GZ = null;
+  openGram(i);
+}
+const inUitstap = () => !!(S.uitstap && S.uitstap.boek === S.boek && S.uitstap.les === S.les);
+function terugUitUitstap() {
+  Stem.stop(); Opname.stop();
+  S.uitstap = null; S.laatst = 'les'; S.scherm = 'les';
+  bewaar(); teken();
+  const y = S.lesY || 0; S.lesY = 0;
+  window.scrollTo(0, y);
+}
+function uitstapBalk() {
+  const b = el('button', 'uitstap-balk', `<span>← Terug naar ${esc(titelVanLes())}</span><small>uitstapje</small>`);
+  b.onclick = terugUitUitstap;
+  return b;
 }
 function gramIdx() {
   const i = heeftGram() ? Gram.LESSEN.findIndex(l => l.id === S.gramLes) : 0;
@@ -5390,7 +5526,7 @@ function gramLijst() {
     const st = s.st || 0;
     const r = el('button', 'gl-rij', `<span class="n${s.o ? ' v' : nu ? ' nu' : ''}">${s.o ? '✓' : x.nr}</span>` +
       `<span class="t">${arSpan(esc(x.titel))}</span>` + (s.o ? `<span class="s" aria-label="${st} van 3 sterren">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : ''));
-    r.onclick = () => openGram(i);
+    r.onclick = () => { S.uitstap = null; openGram(i); };
     g.appendChild(r);
   });
   return g;
@@ -5412,7 +5548,8 @@ function tekenGram() {
 }
 function tekenKopGram() {
   const G = Gram.LESSEN[gramIdx()];
-  zetTitel('Grammatica ' + G.nr);
+  zetTitel((inUitstap() ? esc(titelVanLes()) + ' › ' : '') + 'Grammatica ' + G.nr);
+  document.getElementById('mobTitel').classList.toggle('lang', inUitstap());
   /* het keuzemenu: alle lessen */
   const kies = document.getElementById('lesKies');
   kies.innerHTML = '';
@@ -5449,7 +5586,17 @@ if (heeftGram()) {
     klaar(nr, st) { const g = S.gram[nr] || (S.gram[nr] = {}); g.o = 1; g.st = Math.max(g.st || 0, st); actief(); bewaar(); },
     antwoord() { actief(); },
     volgende(i) { openGram(i); },
-    lijst() { S.scherm = 'boeken'; S.boekTab = 'gram'; teken(); window.scrollTo(0, 0); },
+    eind(knoppen, volg) {
+      if (!inUitstap()) return;
+      const nodig = volg && volg.qasas && volg.qasas <= S.les && !gramAf(volg);
+      const v = knoppen.querySelector('#volg');
+      if (v) { if (nodig) { v.textContent = 'Volgende: grammatica les ' + volg.nr + ' →'; v.className = 'zacht'; } else v.remove(); }
+      const t = document.createElement('button');
+      t.className = 'hoofd'; t.textContent = '← Terug naar ' + titelVanLes();
+      t.onclick = terugUitUitstap;
+      knoppen.appendChild(t);
+    },
+    lijst() { S.uitstap = null; S.scherm = 'boeken'; S.boekTab = 'gram'; teken(); window.scrollTo(0, 0); },
   });
 }
 
@@ -5541,7 +5688,7 @@ document.getElementById('btnWis').onclick = async () => {
   localStorage.removeItem(Opslag.sleutel());
   S.gekend = new Set(); S.afgerond = new Set(); S.moeilijk = new Set();
   S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
-  S.gram = {}; S.dagen = new Set(); S.laatst = 'les';
+  S.gram = {}; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
   S.ov = null; S.paren = null; S.flits = null; S.zb = null; S.vv = {};
   /* het moment van wissen bewaren: andere apparaten met oude voortgang zien
      zo dat die weg moet, in plaats van hem terug te zetten */
