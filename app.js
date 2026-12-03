@@ -665,7 +665,7 @@ const REEKSEN = [
   { id: 'aby', naam: 'Al-ʿArabiyya bayna yadayk', ar: 'العربية بين يديك',
     boeken: ['baynaeen', 'baynaeen2', 'baynatwee', 'baynatwee2', 'baynadrie', 'baynadrie2', 'baynavier', 'baynavier2'] },
   { id: 'lees', naam: 'Leesboeken', ar: 'قصص النبيين · القراءة الراشدة',
-    boeken: ['qasas', 'qirat'] },
+    boeken: ['qasas', 'qirat', 'arbain'] },
   { id: 'nash', naam: 'Al-ʿArabiyya li-n-Nāshiʾīn', ar: 'العربية للناشئين',
     boeken: ['nashieen', 'nashieen2', 'nashieen3', 'nashieen4', 'nashieen5'] },
 ];
@@ -674,9 +674,9 @@ const reeksVan = boek => REEKSEN.find(r => r.boeken.includes(boek)) || null;
    krijgen een kleur die op geen van die vier lijkt: paars en turkoois. */
 const BOEK_KLEUR = { baynaeen: '#D5893D', baynaeen2: '#D5893D', bayna: '#D5893D', baynatwee: '#7C984E', baynatwee2: '#7C984E',
                      baynadrie: '#3F6B98', baynadrie2: '#3F6B98', baynavier: '#B5372F', baynavier2: '#B5372F',
-                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F' };
+                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22' };
 const BOEK_KORT = { baynaeen: 'ABY B1D1', baynaeen2: 'ABY B1D2', bayna: 'ABY B1X', baynatwee: 'ABY B2D1', baynatwee2: 'ABY B2D2',
-                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5' };
+                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn' };
 
 /* Waar een woord staat, kort: in het eigen boek 'les 5' of 'H2 les 1',
    uit een ander boek 'ABY B2D1L2', 'Qaṣaṣ H2L1' of 'Qirāʾa L5'. */
@@ -1434,6 +1434,8 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
        het bronmateriaal. De haken staan niet in de woordenlijst: ze horen bij
        de weergave, niet bij de tekst die je leert. */
     if (z.koran && !perWoord) span.classList.add('koran');
+    /* De 40 hadith: isnād en bronvermelding klein en grijs */
+    if (z.klein) span.classList.add('klein-zin');
     if (vl && zi <= vl.titel) {
       if (zi === 0) {
         /* Boek 2: in het boek staat de titel bovenaan en het kader zonder
@@ -1474,6 +1476,15 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
       }
       if (lijnBegin && z.eind === ':') span.classList.add('spreker');
       lijnBegin = !!z.regeleinde;
+    }
+    /* De 40 hadith: isnād en bronvermelding samen in een eigen blokje, klein
+       en grijs, met een gewone regelafstand */
+    if (z.klein) {
+      let kb = t.lastElementChild;
+      if (!kb || !kb.classList.contains('klein-blok') || kb.dataset.dicht) { kb = el('div', 'klein-blok'); t.appendChild(kb); }
+      kb.appendChild(span);
+      if (z.regeleinde) kb.dataset.dicht = '1';
+      return;
     }
     t.appendChild(span);
     /* De brontekst zet elke zin op een eigen regel; die indeling houden we aan. */
@@ -2860,7 +2871,7 @@ const BK_OEF = {
 
 /* ---- de zin uit de les als gewone tekst ---- */
 const zinAr = z => z.woorden.map(w => w.w).join(' ') + (z.eind || '');
-const zinBruikbaar = (z, min, max) => z && z.nl && z.woorden.length >= min && z.woorden.length <= max && z.woorden.some(w => /[ء-ي]/.test(w.w));
+const zinBruikbaar = (z, min, max) => z && z.nl && !z.klein && z.woorden.length >= min && z.woorden.length <= max && z.woorden.some(w => /[ء-ي]/.test(w.w));
 
 /* ---- kan deze les luisteren? een opname uit het boek, of een Arabische stem ---- */
 function luisterKan() {
@@ -5334,7 +5345,7 @@ function naarLes() {
 }
 
 /* ---------------- Vandaag ---------------- */
-const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn' };
+const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn', arbain: 'De 40 hadith van an-Nawawī' };
 function boekNaam(id) {
   if (BOEK_NAAM[id]) return BOEK_NAAM[id];
   const b = S.index.boeken.find(x => x.id === id) || {};
@@ -5436,11 +5447,11 @@ function chipKan(id) {
    (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
-  ['Leesboeken', ['qasas', 'qirat', 'gram']],
+  ['Leesboeken', ['qasas', 'qirat', 'arbain', 'gram']],
   [REEKSEN[0].naam, REEKSEN[0].boeken],
   [REEKSEN[2].naam, REEKSEN[2].boeken],
 ];
-const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', gram: 'قواعد' };
+const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
 function plankKies() {
   let t = S.boekTab;
