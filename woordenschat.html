@@ -10,11 +10,11 @@
      De kleur van de balk volgt de donkere modus.
      ============================================================ -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#033F37" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#05241F" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Qirāʾa">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icoon-192.png" type="image/png">
@@ -1541,6 +1541,52 @@ body.donker .ins-wis b{color:#EF7B70}
 /* ---- grammatica ---- */
 .gram-host{max-width:560px;margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== v153: thema "groen en goud op perkament" (bij het icoon) ===== */
+:root{
+  --paper:#F6F1E6; --card:#FFFDF8; --ink:#2A241A; --ink-2:#6E6452;
+  --faded:#B5AB98; --line:#E8DFCC; --rubric:#0B5D52;
+  --merk:#B8862B; --merk-vlak:#F3E2B6;
+  --diep:#033F37; --goud:#C8921A; --goud-l:#E8C26A; --room:#F6E7B8;
+  --shadow:0 1px 2px rgba(60,45,20,.06), 0 4px 14px rgba(60,45,20,.06);
+}
+body.donker{
+  --paper:#0F1613; --card:#18211E; --ink:#ECE6D8; --ink-2:#A79F8C;
+  --line:#2A3632; --faded:#5F6A64; --rubric:#4FB3A2;
+  --merk:#D9A94A; --merk-vlak:#4A3C18;
+  --diep:#05241F;
+}
+/* kopbalk en tabbalk: donkergroen met goud */
+header{background:var(--diep) url(icons/kopband.jpg) center/cover;border-bottom:0}
+header .mob-titel,header .mob-titel.kies{color:var(--goud-l)}
+header .mob-titel.kies:hover,header .mob-titel[aria-expanded="true"]{background:rgba(232,194,106,.14)}
+/* de knoppen in de kopbalk blijven lichte vlakjes, zodat de kleuren van het oog goed te zien zijn */
+.tabbalk{background:var(--diep);border-top:0}
+.tabbalk button,body.donker .tabbalk button{color:#9FC2BA}
+.tabbalk button.aan{color:var(--goud-l)}
+.tabbalk button.aan .bol{background:rgba(232,194,106,.18)}
+/* knoppen: groen in plaats van zwart */
+.knop{background:var(--rubric);border-color:var(--rubric);color:#FFFDF8}
+.knop.zacht{background:none;color:var(--ink);border-color:var(--line)}
+/* Vandaag: groene band met de groet in goud */
+@media(max-width:699px){
+  body[data-scherm=vandaag]{background:var(--paper) url(icons/kopband.jpg) center top/100% auto no-repeat}
+  body[data-scherm=vandaag] main{padding-top:calc(env(safe-area-inset-top) + 26px)}
+  body[data-scherm=vandaag] .vd .scherm-kop{color:var(--goud-l)}
+  body[data-scherm=vandaag] .vd .scherm-sub{color:#BFD8D1;margin-bottom:34px}
+}
+.scherm-kop{font-family:'Newsreader',Georgia,serif;font-weight:500}
+.vk-verder,.vk-herh,.vk-week-blok{background:var(--card)}
+.vk-week-blok{--vk:var(--rubric)}
+.vk-week-blok .vk-lbl{color:var(--rubric)}
+.vk-week-blok .vk-week i.n{border-color:var(--rubric)}
+.vk-balk i{background:var(--goud)}
+.vk-week i.v{background:var(--goud);border-color:var(--goud)}
+.vk-herh .knop{background:var(--goud);border-color:var(--goud)}
+/* woordenlijst: ingedrukte knoppen op perkament */
+.wi-neu{--nb:#F6F1E6;--nd:#D9CFBB;--nl:#FFFFFF}
+/* donker: knop iets dieper groen, zodat de tekst goed leesbaar is */
+body.donker .knop{background:#1F7A6C;border-color:#1F7A6C}
+body.donker .knop.zacht{background:none;border-color:var(--line)}
 </style>
 </head>
 <body>
