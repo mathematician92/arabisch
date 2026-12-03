@@ -5966,6 +5966,15 @@ document.getElementById('btnStap').onclick = () => wisselMenu('stap-open');
 /* tik je in de tekst, dan gaat wat openstaat dicht */
 document.getElementById('main').addEventListener('click', sluitMenus);
 
+/* v152: openingsscherm weg zodra de app er staat (minstens 0,9 s zichtbaar,
+   zodat het niet flitst), daarna rustig vervagen */
+function opstartWeg() {
+  const o = document.getElementById('opstart');
+  if (!o) return;
+  const wacht = Math.max(0, 900 - (Date.now() - (window.__opstartT0 || 0)));
+  setTimeout(() => { o.classList.add('weg'); setTimeout(() => o.remove(), 600); }, wacht);
+}
+
 (async function start() {
   try {
     if (window.__DATA__) {
@@ -6003,6 +6012,7 @@ document.getElementById('main').addEventListener('click', sluitMenus);
     S.scherm = 'vandaag';
     pasWeergaveToe();
     teken();
+    opstartWeg();
     Opname.laadLijst();
     Titels.laad();
     if (false) {
@@ -6016,6 +6026,7 @@ document.getElementById('main').addEventListener('click', sluitMenus);
     /* pas nu de wolk: de app staat er al, ingelogd of niet */
     if (!Wolk.start()) Wolk.staat('fout', 'niet gekoppeld — alleen dit apparaat');
   } catch (e) {
+    opstartWeg();
     document.getElementById('main').innerHTML =
       '<div class="blad"><div class="fout">Kon de gegevens niet laden: ' + esc(e.message) +
       '</div></div>';
