@@ -665,7 +665,7 @@ const REEKSEN = [
   { id: 'aby', naam: 'Al-ʿArabiyya bayna yadayk', ar: 'العربية بين يديك',
     boeken: ['baynaeen', 'baynaeen2', 'baynatwee', 'baynatwee2', 'baynadrie', 'baynadrie2', 'baynavier', 'baynavier2'] },
   { id: 'lees', naam: 'Leesboeken', ar: 'قصص النبيين · القراءة الراشدة',
-    boeken: ['qasas', 'qirat', 'arbain'] },
+    boeken: ['qasas', 'qirat', 'arbain', 'qudsi'] },
   { id: 'nash', naam: 'Al-ʿArabiyya li-n-Nāshiʾīn', ar: 'العربية للناشئين',
     boeken: ['nashieen', 'nashieen2', 'nashieen3', 'nashieen4', 'nashieen5'] },
 ];
@@ -674,9 +674,9 @@ const reeksVan = boek => REEKSEN.find(r => r.boeken.includes(boek)) || null;
    krijgen een kleur die op geen van die vier lijkt: paars en turkoois. */
 const BOEK_KLEUR = { baynaeen: '#D5893D', baynaeen2: '#D5893D', bayna: '#D5893D', baynatwee: '#7C984E', baynatwee2: '#7C984E',
                      baynadrie: '#3F6B98', baynadrie2: '#3F6B98', baynavier: '#B5372F', baynavier2: '#B5372F',
-                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22' };
+                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22', qudsi: '#2E5E3E' };
 const BOEK_KORT = { baynaeen: 'ABY B1D1', baynaeen2: 'ABY B1D2', bayna: 'ABY B1X', baynatwee: 'ABY B2D1', baynatwee2: 'ABY B2D2',
-                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn' };
+                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn', qudsi: 'Qudsī' };
 
 /* Waar een woord staat, kort: in het eigen boek 'les 5' of 'H2 les 1',
    uit een ander boek 'ABY B2D1L2', 'Qaṣaṣ H2L1' of 'Qirāʾa L5'. */
@@ -5345,7 +5345,7 @@ function naarLes() {
 }
 
 /* ---------------- Vandaag ---------------- */
-const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn', arbain: 'De 40 hadith van an-Nawawī' };
+const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn', arbain: 'De 40 hadith van an-Nawawī', qudsi: '40 Hadith Qudsi' };
 function boekNaam(id) {
   if (BOEK_NAAM[id]) return BOEK_NAAM[id];
   const b = S.index.boeken.find(x => x.id === id) || {};
@@ -5447,11 +5447,11 @@ function chipKan(id) {
    (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
-  ['Leesboeken', ['qasas', 'qirat', 'arbain', 'gram']],
+  ['Leesboeken', ['qasas', 'qirat', 'arbain', 'qudsi', 'gram']],
   [REEKSEN[0].naam, REEKSEN[0].boeken],
   [REEKSEN[2].naam, REEKSEN[2].boeken],
 ];
-const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', gram: 'قواعد' };
+const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
 function plankKies() {
   let t = S.boekTab;
