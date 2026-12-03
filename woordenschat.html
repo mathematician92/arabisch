@@ -3659,9 +3659,12 @@ const REEKSEN = [
   { id: 'aby', naam: 'Al-ʿArabiyya bayna yadayk', ar: 'العربية بين يديك',
     boeken: ['baynaeen', 'baynaeen2', 'baynatwee', 'baynatwee2', 'baynadrie', 'baynadrie2', 'baynavier', 'baynavier2'] },
   { id: 'lees', naam: 'Leesboeken', ar: 'قصص النبيين · القراءة الراشدة',
-    boeken: ['qasas', 'qirat', 'arbain', 'qudsi'] },
+    boeken: ['qasas', 'qirat'] },
   { id: 'nash', naam: 'Al-ʿArabiyya li-n-Nāshiʾīn', ar: 'العربية للناشئين',
     boeken: ['nashieen', 'nashieen2', 'nashieen3', 'nashieen4', 'nashieen5'] },
+  /* v154: de hadithboeken als eigen groep, achteraan */
+  { id: 'hadith', naam: 'Hadith', ar: 'كتب الحديث',
+    boeken: ['arbain', 'qudsi'] },
 ];
 const reeksVan = boek => REEKSEN.find(r => r.boeken.includes(boek)) || null;
 /* Bayna: de kleur van de omslag (boek 4 wordt rood, #B5372F). Qirāʾa en Qaṣaṣ
@@ -8441,9 +8444,10 @@ function chipKan(id) {
    (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
-  ['Leesboeken', ['qasas', 'qirat', 'arbain', 'qudsi', 'gram']],
+  ['Leesboeken', ['qasas', 'qirat', 'gram']],
   [REEKSEN[0].naam, REEKSEN[0].boeken],
   [REEKSEN[2].naam, REEKSEN[2].boeken],
+  [REEKSEN[3].naam, REEKSEN[3].boeken],
 ];
 const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
