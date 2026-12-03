@@ -2040,7 +2040,7 @@ const Opname = {
     balk.appendChild(kn('&#9654;&#9654;', 'Volgende zin', () => this.zin(k, 1)));
     const tk = el('select', 'oefen-kies tempo-kies');
     tk.title = 'Snelheid'; tk.setAttribute('aria-label', 'Snelheid van de opname');
-    for (const v of [0.75, 0.9, 1]) {
+    for (const v of [0.5, 0.6, 0.75, 0.9, 1]) {
       const o = document.createElement('option');
       o.value = String(v); o.textContent = v === 1 ? 'normaal' : String(v).replace('.', ',') + '×';
       if (Math.abs(v - this.tempo) < 0.001) o.selected = true;
