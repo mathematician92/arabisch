@@ -529,6 +529,8 @@ function scoreVan() {
 const lem = id => S.lemmas[id];
 const boekNu = () => S.index.boeken.find(b => b.id === S.boek);
 const lesLijst = () => (boekNu() || { lessen: [] }).lessen;
+/* de les na deze (Qaṣaṣ heeft ook 0.5, dus niet altijd nr + 1) */
+const volgendeLes = () => lesLijst().find(l => l.nr > S.les) || null;
 
 async function laadLes(boek, nr) {
   const sleutel = boek + '-' + nr;
@@ -654,6 +656,8 @@ function hoofdstukLabel(h) {
   return h.titel ? kop + ' \u2014 ' + h.titel : kop;
 }
 function lesInHoofdstuk(nr, boek = S.boek) {
+  /* v155: de inleiding van Qaṣaṣ heeft de lessen 0 en 0.5: 'Les 0A' en 'Les 0B' */
+  if (boek === 'qasas' && nr < 1) return nr === 0 ? '0A' : '0B';
   const h = hoofdstukVan(nr, boek);
   return h ? nr - h.van + 1 : nr;
 }
@@ -1506,7 +1510,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
     const tw = (Titels.van(lesSleutel()) || []);
     const delen = titel.split(/\s+/).filter(Boolean);
     if (tw.length === delen.length && titel === lesKern((les(S.les) || {}).titel)) {
-      const pseudo = { woorden: tw.map(([w, ids]) => ({ w, ids: ids || [] })) };
+      const pseudo = { woorden: tw.map(([w, ids]) => ({ w, ids: ids || [] })), nl: Titels.nl(lesSleutel()), titel: true };
       tw.forEach(([w, ids], i) => {
         const s = el('span', ids ? 'w' + (markeer && ids.some(x => S.geklikt.has(x)) ? ' onbekend' : '') : 'tw-los', esc(w));
         s.dataset.k = 't.' + i;
@@ -1919,6 +1923,8 @@ function tekenLeesPaneel() {
 const Titels = {
   d: null,
   van(k) { return this.d && this.d[k]; },
+  /* v155: vertaling van de hele titel */
+  nl(k) { return (this.d && this.d._nl && this.d._nl[k]) || ''; },
   async laad() {
     if (this.d || window.__DATA__) return;
     try { const r = await fetch('data/titels.json'); if (r.ok) { this.d = await r.json(); teken(); } } catch (e) { /* zonder: gewone titel */ }
@@ -2353,7 +2359,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
   /* zin met dit woord vetgedrukt */
   if (zin) {
     const d = el('div', 'deel');
-    d.appendChild(el('div', 'kop', 'De zin'));
+    d.appendChild(el('div', 'kop', zin.titel ? 'De titel' : 'De zin'));
     const ar = el('div', 'zin-ar');
     zin.woorden.forEach((w, i) => {
       const s = el(i === wi && w.ids.length ? 'b' : 'span', w.u ? 'ku' : null, esc(w.u || w.w));
@@ -2361,7 +2367,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     });
     d.appendChild(ar);
     if (zin.nl) d.appendChild(el('div', 'zin-nl', esc(zin.nl)));
-    if (zin.nl) d.appendChild(vertaalVoorstel(zin));
+    if (zin.nl && !zin.titel) d.appendChild(vertaalVoorstel(zin));
     p.appendChild(d);
   }
 
@@ -4803,7 +4809,7 @@ function hhBegin(extra) {
 /* waar een woord vandaan komt: 'Qaṣaṣ an-Nabiyyīn, H6 les 8' */
 function hhBron(id) {
   const k = (S.herhBron || {})[id] || ((lem(id).komt || [])[0]) || '';
-  const m = /^(.+)-(\d+)$/.exec(k);
+  const m = /^(.+)-(\d+(?:\.\d+)?)$/.exec(k);
   if (!m) return '';
   const b = S.index.boeken.find(x => x.id === m[1]);
   if (!b) return '';
@@ -4811,13 +4817,13 @@ function hhBron(id) {
   const naam = r && r.id === 'aby' ? 'Bayna yadayk, ' + b.ondertitel.toLowerCase()
     : r && r.id === 'nash' ? 'Nāshiʾīn, ' + b.ondertitel.toLowerCase() : b.ondertitel;
   const h = hoofdstukVan(nr, b.id);
-  return naam + ', ' + (h ? 'H' + h.nr + ' les ' + lesInHoofdstuk(nr, b.id) : 'les ' + nr);
+  return naam + ', ' + (h ? 'H' + h.nr + ' les ' + lesInHoofdstuk(nr, b.id) : 'les ' + lesInHoofdstuk(nr, b.id));
 }
 /* foute keuzes: hetzelfde soort woord, eerst uit dezelfde les, dan hetzelfde boek, dan alles */
 function hhAfleiders(id, waarde, n) {
   const e = lem(id), goed = waarde(e), uit = [];
   const bron = (S.herhBron || {})[id] || ((e.komt || [])[0]) || '';
-  const boek = bron.replace(/-\d+$/, '');
+  const boek = bron.replace(/-[\d.]+$/, '');
   const neem = ids => {
     for (const x of meng(ids)) {
       if (uit.length >= n) return;
@@ -5205,7 +5211,7 @@ function teken() {
       m.appendChild(tekenTekst(t.zinnen, t.titel,
         '', false, new Set(t.nieuw || [])));
     }
-    const volgX = lesLijst().find(l => l.nr === S.les + 1);
+    const volgX = volgendeLes();
     if (volgX) {
       const a = el('div', 'acties');
       const b = el('button', 'knop', 'Naar de volgende les');
@@ -5238,7 +5244,7 @@ function teken() {
       }
       S.afgerond.add(lesSleutel()); actief();
       S.geklikt = new Set();
-      const volg = lesLijst().find(l => l.nr === S.les + 1);
+      const volg = volgendeLes();
       bewaar();
       if (heeftExtra()) { S.stap = 3; teken(); window.scrollTo(0, 0); return; }
       if (volg) { gaNaar(S.boek, volg.nr); return; }
@@ -5376,7 +5382,7 @@ function tekenVandaag() {
   } else {
     const L = les(S.les), vg = volgorde(), plek = Math.max(0, vg.indexOf(S.stap));
     const af = S.afgerond.has(lesSleutel());
-    const volg = lesLijst().find(l => l.nr === S.les + 1);
+    const volg = volgendeLes();
     v.appendChild(el('div', 'vk-t', `<b>${esc(titelVanLes())}</b>` + (L ? `<span class="ar">${esc(lesKern(L.titel) || L.titel)}</span>` : '')));
     v.appendChild(el('div', 'vk-kl', esc(boekNaam(S.boek)) + ' · ' +
       (af ? 'afgerond' : `stap ${plek + 1} van ${vg.length}: ${STAPPEN[S.stap].t.toLowerCase()}`)));
@@ -5584,6 +5590,10 @@ function tekenInstel() {
 const GRAM_STAP = { uitleg: 'Uitleg', vb: 'Voorbeelden', oef: 'Oefenen' };
 /* Tot v144 had de grammatica 12 lessen met een nummer als sleutel. Sinds v145
    staan ze in de volgorde van Qaṣaṣ en heeft elke les een vaste naam. */
+const GRAM_VERVANG = {
+  zin: ['zin_n', 'zin_sifa', 'obj_al'], wa: ['wa_en', 'li', 'fa', 'bi', 'ka'],
+  niet: ['niet_la', 'niet_ma', 'lam', 'lan'], klein: ['hal', 'ya', 'inna', 'anna', 'qad', 'sa', 'alladhi', 'alladhina'],
+};
 const OUDE_GRAM = [null, 'al', 'ta', 'idafa', 'wa', 'bezit', 'zin', 'verl1', 'verl2', 'nu', 'obj', 'niet', 'klein'];
 const arSpan = t => t.replace(/([\u0600-\u06FF][\u0600-\u06FF\s]*[\u0600-\u06FF]|[\u0600-\u06FF])/g, '<span class="ar">$1</span>');
 function gramMig(g) {
@@ -5594,6 +5604,16 @@ function gramMig(g) {
     const d = uit[id] || (uit[id] = {});
     for (const [j, w] of Object.entries(v)) d[j] = Math.max(d[j] || 0, w || 0);
   }
+  /* v155: de brede lessen zijn opgesplitst; wie de oude af had, heeft de nieuwe ook af */
+  for (const [oud, nieuw] of Object.entries(GRAM_VERVANG)) {
+    const o = uit[oud];
+    if (!o || !o.o) continue;
+    for (const id of nieuw) {
+      const d = uit[id] || (uit[id] = {});
+      for (const j of ['u', 'v', 'o']) d[j] = 1;
+      d.st = Math.max(d.st || 0, o.st || 0);
+    }
+  }
   return uit;
 }
 function gramLesMig(x) {
@@ -5603,7 +5623,10 @@ function gramLesMig(x) {
 /* De grammaticalessen die je nodig hebt voor deze les van Qaṣaṣ. */
 function gramVoorLes() {
   if (!heeftGram() || S.boek !== 'qasas') return [];
-  return Gram.LESSEN.filter(x => x.qasas && x.qasas <= S.les);
+  /* v155: de lessen van deze les van Qaṣaṣ, en eerdere die nog niet af zijn
+     (niet de vrije lessen: die komen alleen bij hun eigen les) */
+  return Gram.LESSEN.filter(x => x.qasas != null &&
+    (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x))));
 }
 const gramAf = x => !!(S.gram[x.id] || {}).o;
 
@@ -5648,6 +5671,13 @@ const GRAM_TEL = {
   verl1: w => wwTreft(w, 'الماضي', VERL_EEN),
   verl2: w => wwTreft(w, 'الماضي', VERL_MEER),
   obj: w => w.ids.some(i => i[0] === '_') && isWw(w),
+  /* v155: de nieuwe kleine lessen */
+  wa_en: w => w.ids.includes('wa'),
+  li: w => w.ids.includes('li'),
+  fi_ala: w => w.ids.includes('fi') || w.ids.includes('ala'),
+  niet_la: w => w.ids.includes('la'),
+  anna: w => w.ids.includes('anna'),
+  kanat: w => w.ids.includes('kan') && /كانت/.test(GKAAL(w.w)),
 };
 const gramKanTellen = id => !!GRAM_TEL[id];
 function gramTel(L, id) {
@@ -5833,7 +5863,7 @@ if (heeftGram()) {
     volgende(i) { openGram(i); },
     eind(knoppen, volg) {
       if (!inUitstap()) return;
-      const nodig = volg && volg.qasas && volg.qasas <= S.les && !gramAf(volg);
+      const nodig = volg && volg.qasas != null && volg.qasas <= S.les && !volg.vrij && !gramAf(volg);
       const v = knoppen.querySelector('#volg');
       if (v) { if (nodig) { v.textContent = 'Volgende: grammatica les ' + volg.nr + ' →'; v.className = 'zacht'; } else v.remove(); }
       const t = document.createElement('button');
