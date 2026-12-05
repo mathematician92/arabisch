@@ -1587,6 +1587,33 @@ header .mob-titel.kies:hover,header .mob-titel[aria-expanded="true"]{background:
 /* donker: knop iets dieper groen, zodat de tekst goed leesbaar is */
 body.donker .knop{background:#1F7A6C;border-color:#1F7A6C}
 body.donker .knop.zacht{background:none;border-color:var(--line)}
+
+/* ===== v156: schrijven ===== */
+.schrijf .sch-kaart{text-align:center}
+.sch-vraag{color:var(--ink-2);font-size:15px;margin-bottom:10px}
+.sch-speel{border:1px solid var(--rubric);background:var(--card);color:var(--rubric);border-radius:999px;padding:8px 22px;font:inherit;font-weight:600;cursor:pointer;margin-bottom:12px}
+.sch-gat{font-size:28px;line-height:1.9;margin:6px 0 12px}
+.sch-leeg{display:inline-block;min-width:56px;border-bottom:2px dashed var(--goud);color:var(--goud)}
+.sch-vak{min-height:64px;border:2px solid var(--line);border-radius:14px;background:var(--paper);font-size:34px;line-height:1.7;padding:4px 12px;margin:4px 0}
+.sch-vak.goed{border-color:#3E7D3B;background:#E2F0E0}
+.sch-vak.fout{border-color:#B3261E;background:#F8E1DF}
+body.donker .sch-vak.goed{background:#1E3A22}
+body.donker .sch-vak.fout{background:#3D1F1C}
+.sch-input{width:100%;border:0;background:none;font:inherit;font-size:34px;color:var(--ink);text-align:right;outline:none}
+.sch-antwoord{margin-top:12px}
+.sch-oordeel{font-weight:600;margin-bottom:4px}
+.sch-goed{font-size:34px;line-height:1.7}
+.sch-mis{color:#B3261E;text-decoration:underline}
+.sch-vocaal{font-size:24px;color:var(--ink-2)}
+.sch-toetsen{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;direction:rtl;margin:12px 0}
+.sch-toetsen button{border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:24px;line-height:1.6;padding:2px 0;cursor:pointer;color:var(--ink);min-width:0}
+.sch-toetsen button:active{background:var(--merk-vlak)}
+.sch-toetsen .sch-spatie{grid-column:span 4;font-size:15px;font-family:inherit}
+.sch-toetsen .sch-weg{grid-column:span 2;font-size:20px}
+.sch-score{font-size:22px;text-align:center;margin:18px 0}
+.sch-score b{font-size:40px;color:var(--rubric)}
+.sch-fouten{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;direction:rtl;font-size:26px;margin-bottom:12px}
+.sch-fouten div{border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
 </style>
 </head>
 <body>

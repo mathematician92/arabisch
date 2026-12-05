@@ -49,9 +49,10 @@ const STAPPEN = [
   { t: 'Extra teksten' },
   { t: 'Spreken' },
   { t: 'Herhaling' },
+  { t: 'Schrijven' },   /* v156: dictee en gatentekst, na Spreken */
 ];
 const heeftExtra = () => { const L = les(S.les); return !!(L && L.oefen && L.oefen.length); };
-const volgorde = () => heeftExtra() ? [0, 1, 2, 4, 5, 3] : [0, 1, 2, 4, 5];
+const volgorde = () => heeftExtra() ? [0, 1, 2, 4, 6, 5, 3] : [0, 1, 2, 4, 6, 5];
 
 /* Voor- en achtervoegsels: die plak je aan een woord vast, ze zijn zelf geen
    woord om te markeren of te overhoren. */
@@ -131,7 +132,8 @@ function pak() {
   return {
     gekend: [...S.gekend], afgerond: [...S.afgerond], oefen: S.oefen, hints: S.hints,
     moeilijk: [...S.moeilijk], gelezen: [...S.gelezen], score: S.score,
-    boek: S.boek, les: S.les, stap: S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
+    /* stap 6 (Schrijven) bewaren als Spreken: oudere versies kennen stap 6 niet */
+    boek: S.boek, les: S.les, stap: S.stap === 6 ? 4 : S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
     gewist: S.gewist || 0,      /* moment van 'Alles wissen' */
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
@@ -2531,6 +2533,195 @@ function sluitPaneel() {
   document.querySelectorAll('.zin').forEach(z => z.classList.remove('dim'));
 }
 
+/* ---------------- schrijven (v156) ----------------
+   Dictee: je hoort een woord (uit de opname, anders de voorleesstem) en typt
+   het. Opbouw: tot les 40 losse woorden, vanaf 40 ook groepjes van 2–3
+   woorden, vanaf 88 ook korte zinnen. Plus gatenteksten: je hoort een
+   zinsdeel en vult het ontbrekende woord in. Klinkertekens tellen niet mee.
+   Woorden die je fout schreef, staan in de herhaling al aangetikt. */
+const SCHR_KAAL = t => (t || '').replace(/[ً-ْٰـ]/g, '').replace(/\s+/g, ' ').trim();
+const SCHR_ZACHT = t => SCHR_KAAL(t).replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ؤئ]/g, 'ء');
+const SCHR_LETTERS = ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي', 'ة', 'ى', 'ء', 'أ', 'إ', 'آ', 'ؤ', 'ئ'];
+const schrInhoud = w => w.ids.some(i => { const e = lem(i); return e && !isBouwsteen(i) && e.cat !== 'harf'; });
+function schrMaak() {
+  const L = les(S.les), nr = S.les, uit = [], gehad = new Set();
+  const zinnen = L.zinnen.map((z, zi) => ({ z, zi })).filter(x => x.z.woorden.length);
+  /* losse woorden */
+  const woorden = [];
+  zinnen.forEach(({ z, zi }) => z.woorden.forEach((w, wi) => {
+    const k = SCHR_KAAL(w.w);
+    if (!schrInhoud(w) || k.length < 2 || k.length > (nr < 40 ? 8 : 12) || gehad.has(k)) return;
+    gehad.add(k); woorden.push({ soort: 'woord', zi, van: wi, tot: wi, tekst: w.w, ids: w.ids });
+  }));
+  const groepen = [], korte = [], gaten = [];
+  zinnen.forEach(({ z, zi }) => {
+    const n = z.woorden.length;
+    for (let a = 0; a + 1 < n; a++) {
+      const lengte = 2 + (a % 2 && a + 2 < n ? 1 : 0), stuk = z.woorden.slice(a, a + lengte);
+      if (stuk.length >= 2 && stuk.every(w => SCHR_KAAL(w.w).length <= 10)) groepen.push({ soort: 'groep', zi, van: a, tot: a + stuk.length - 1, tekst: stuk.map(w => w.w).join(' '), ids: stuk.flatMap(w => w.ids) });
+    }
+    if (n >= 2 && n <= 5) korte.push({ soort: 'zin', zi, van: 0, tot: n - 1, tekst: z.woorden.map(w => w.w).join(' '), ids: z.woorden.flatMap(w => w.ids) });
+    if (n >= 3 && n <= 9) {
+      const kans = z.woorden.map((w, wi) => wi).filter(wi => schrInhoud(z.woorden[wi]) && SCHR_KAAL(z.woorden[wi].w).length >= 2);
+      if (kans.length) { const wi = meng(kans)[0]; gaten.push({ soort: 'gat', zi, van: 0, tot: n - 1, gat: wi, tekst: z.woorden[wi].w, ids: z.woorden[wi].ids }); }
+    }
+  });
+  const neem = (lijst, n) => meng(lijst).slice(0, n);
+  if (nr < 40) uit.push(...neem(woorden, 6));
+  else if (nr < 88) uit.push(...neem(woorden, 4), ...neem(groepen, 2));
+  else uit.push(...neem(woorden, 3), ...neem(groepen, 2), ...neem(korte, 1));
+  uit.push(...neem(gaten, 2));
+  return uit;
+}
+/* een stukje van de opname afspelen, of anders de voorleesstem */
+let schrAudio = null;
+async function schrSpeel(item, z) {
+  Stem.stop(); Opname.stop();
+  if (schrAudio) { schrAudio.pause(); schrAudio = null; }
+  const k = lesSleutel();
+  if (Opname.heeft(k)) {
+    try {
+      if (!Opname.tijden[k]) { const r = await fetch('data/audio/' + k + '.json'); if (r.ok) Opname.tijden[k] = await r.json(); }
+      const T = Opname.tijden[k] || {}, a = T[item.zi + '.' + item.van], b = T[item.zi + '.' + item.tot];
+      if (a && b) {
+        const au = new Audio('data/audio/' + k + '.mp3'); schrAudio = au;
+        au.playbackRate = Opname.tempo || 1;
+        const begin = Math.max(0, a[0] - 0.05), eind = b[1] + 0.08;
+        au.addEventListener('loadedmetadata', () => { au.currentTime = begin; au.play().catch(() => {}); }, { once: true });
+        au.addEventListener('timeupdate', () => { if (au.currentTime >= eind) au.pause(); });
+        au.load();
+        return;
+      }
+    } catch (e) { /* dan de voorleesstem */ }
+  }
+  const tekst = item.soort === 'gat' ? Stem.zinTekst(z) : item.tekst;
+  Stem.zeg(tekst, null);
+}
+/* letter voor letter vergelijken (zonder klinkertekens): wat klopt, wat niet */
+function schrVergelijk(invoer, goed) {
+  const a = [...SCHR_KAAL(invoer)], b = [...SCHR_KAAL(goed)];
+  const m = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    m[i][j] = a[i] === b[j] ? m[i + 1][j + 1] + 1 : Math.max(m[i + 1][j], m[i][j + 1]);
+  let i = 0, j = 0, html = '';
+  while (j < b.length) {
+    if (i < a.length && a[i] === b[j]) { html += esc(b[j]); i++; j++; }
+    else if (i < a.length && m[i + 1][j] >= m[i][j + 1]) i++;
+    else { html += `<span class="sch-mis">${b[j] === ' ' ? '&nbsp;' : esc(b[j])}</span>`; j++; }
+  }
+  return html;
+}
+function tekenSchrijven() {
+  const L = les(S.les), sl = lesSleutel();
+  if (!S.schr || S.schr.sleutel !== sl) S.schr = { sleutel: sl, items: schrMaak(), i: 0, invoer: '', uitslag: [], gecheckt: false, eigen: false };
+  const R = S.schr, blad = el('div', 'blad schrijf');
+  blad.appendChild(el('h2', null, 'Schrijven — les ' + lesInHoofdstuk(S.les)));
+  if (!R.items.length) {
+    blad.appendChild(el('p', 'uitleg', 'In deze les zijn geen woorden om te schrijven.'));
+    const v = el('button', 'knop', 'Naar de herhaling');
+    v.onclick = () => { S.stap = 5; teken(); window.scrollTo(0, 0); };
+    blad.appendChild(v); return blad;
+  }
+  /* klaar: de uitslag */
+  if (R.i >= R.items.length) {
+    const goed = R.uitslag.filter(x => x.goed).length;
+    blad.appendChild(el('div', 'sch-score', `<b>${goed}</b> van ${R.items.length} goed`));
+    const fout = R.uitslag.filter(x => !x.goed);
+    if (fout.length) {
+      blad.appendChild(el('p', 'uitleg', 'Deze schreef je nog niet goed. In de herhaling staan ze al aangetikt:'));
+      const l = el('div', 'sch-fouten');
+      fout.forEach(x => l.appendChild(el('div', 'ar', esc(x.item.tekst))));
+      blad.appendChild(l);
+    }
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Klaar — naar de herhaling');
+    n.onclick = () => {
+      S.geklikt = new Set(fout.flatMap(x => x.item.ids.filter(id => schrInhoud({ ids: [id] }))));
+      S.stap = 5; S.schr = null; teken(); window.scrollTo(0, 0);
+    };
+    const o = el('button', 'knop zacht', 'Nog een keer');
+    o.onclick = () => { S.schr = null; teken(); window.scrollTo(0, 0); };
+    a.appendChild(n); a.appendChild(o); blad.appendChild(a);
+    return blad;
+  }
+  const item = R.items[R.i], z = L.zinnen[item.zi];
+  blad.appendChild(el('div', 'balk', `<i style="width:${Math.round(100 * R.i / R.items.length)}%"></i>`));
+  blad.appendChild(el('div', 'balk-tekst', `${R.i + 1} van ${R.items.length}`));
+  const kaart = el('div', 'zinkaart sch-kaart');
+  const vraag = item.soort === 'gat' ? 'Luister en vul het ontbrekende woord in'
+    : item.soort === 'woord' ? 'Luister en schrijf het woord' : item.soort === 'groep' ? 'Luister en schrijf de woorden' : 'Luister en schrijf de zin';
+  kaart.appendChild(el('div', 'sch-vraag', vraag));
+  const sp = el('button', 'sch-speel', '&#9654; Luister');
+  sp.onclick = () => schrSpeel(item, z);
+  kaart.appendChild(sp);
+  if (item.soort === 'gat') {
+    const g = el('div', 'sch-gat ar');
+    z.woorden.forEach((w, wi) => {
+      g.appendChild(wi === item.gat ? el('span', 'sch-leeg', R.gecheckt ? esc(w.w) : '?') : document.createTextNode(w.w));
+      g.appendChild(document.createTextNode(' '));
+    });
+    kaart.appendChild(g);
+  }
+  /* invoer */
+  const vak = el('div', 'sch-vak ar' + (R.gecheckt ? (R.uitslag[R.i].goed ? ' goed' : ' fout') : ''));
+  vak.dir = 'rtl';
+  if (R.eigen && !R.gecheckt) {
+    const inp = el('input', 'sch-input ar'); inp.dir = 'rtl'; inp.lang = 'ar'; inp.value = R.invoer;
+    inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false;
+    inp.oninput = () => { R.invoer = inp.value; };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') controleer(); };
+    vak.appendChild(inp); setTimeout(() => inp.focus(), 50);
+  } else vak.textContent = R.invoer || ' ';
+  kaart.appendChild(vak);
+  function controleer() {
+    if (!SCHR_KAAL(R.invoer)) return;
+    const precies = SCHR_KAAL(R.invoer) === SCHR_KAAL(item.tekst);
+    const bijna = !precies && SCHR_ZACHT(R.invoer) === SCHR_ZACHT(item.tekst);
+    R.uitslag[R.i] = { item, goed: precies || bijna, bijna };
+    R.gecheckt = true; actief(); teken();
+  }
+  if (R.gecheckt) {
+    const u = R.uitslag[R.i];
+    const t = el('div', 'sch-antwoord');
+    t.appendChild(el('div', 'sch-oordeel', u.goed ? (u.bijna ? 'Bijna goed: let op de hamza, ة of ى.' : 'Goed!') : 'Nog niet goed. Zo schrijf je het:'));
+    t.appendChild(el('div', 'ar sch-goed', u.goed ? esc(item.tekst) : schrVergelijk(R.invoer, item.tekst)));
+    if (!u.goed || u.bijna) t.appendChild(el('div', 'ar sch-vocaal', esc(item.tekst)));
+    kaart.appendChild(t);
+  }
+  blad.appendChild(kaart);
+  /* het toetsenbordje */
+  if (!R.gecheckt && !R.eigen) {
+    const kb = el('div', 'sch-toetsen');
+    SCHR_LETTERS.forEach(c => {
+      const b = el('button', 'ar', c);
+      b.onclick = () => { R.invoer += c; vak.textContent = R.invoer; };
+      kb.appendChild(b);
+    });
+    const spatie = el('button', 'sch-spatie', 'spatie');
+    spatie.onclick = () => { if (R.invoer && !R.invoer.endsWith(' ')) { R.invoer += ' '; vak.textContent = R.invoer; } };
+    const weg = el('button', 'sch-weg', '&#9003;');
+    weg.setAttribute('aria-label', 'Wissen');
+    weg.onclick = () => { R.invoer = [...R.invoer].slice(0, -1).join(''); vak.textContent = R.invoer || ' '; };
+    kb.appendChild(spatie); kb.appendChild(weg);
+    blad.appendChild(kb);
+  }
+  const a = el('div', 'acties');
+  if (!R.gecheckt) {
+    const c = el('button', 'knop', 'Controleer');
+    c.onclick = controleer;
+    a.appendChild(c);
+    const e = el('button', 'knop zacht', R.eigen ? 'Toetsenbord van de app' : 'Mijn eigen toetsenbord');
+    e.onclick = () => { R.eigen = !R.eigen; teken(); };
+    a.appendChild(e);
+  } else {
+    const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
+    n.onclick = () => { R.i++; R.invoer = ''; R.gecheckt = false; teken(); window.scrollTo(0, 0); };
+    a.appendChild(n);
+  }
+  blad.appendChild(a);
+  return blad;
+}
+
 /* ---------------- zinnen zeggen ---------------- */
 function tekenZinnen() {
   const L = les(S.les);
@@ -2581,10 +2772,10 @@ function tekenZinnen() {
       a.appendChild(wk);
     }
   } else {
-    const n = el('button', 'knop', i + 1 < zinnen.length ? 'Volgende zin' : 'Klaar — naar de herhaling');
+    const n = el('button', 'knop', i + 1 < zinnen.length ? 'Volgende zin' : 'Klaar — naar schrijven');
     n.onclick = () => {
       if (i + 1 < zinnen.length) { S.zin = i + 1; S.open = 0; S.klaar = false; }
-      else { S.stap = 5; S.geklikt = new Set(); }
+      else { S.stap = 6; S.schr = null; }
       teken(); window.scrollTo(0, 0);
     };
     a.appendChild(n);
@@ -5225,6 +5416,11 @@ function teken() {
     m.appendChild(tekenZinnen());
   }
 
+  /* ---- schrijven (v156) ---- */
+  else if (S.stap === 6) {
+    m.appendChild(tekenSchrijven());
+  }
+
   /* ---- stap 6: nog eens lezen ---- */
   else if (S.stap === 5) {
     const blad = tekenTekst(L.zinnen, lesKern(L.titel),
@@ -5456,10 +5652,12 @@ function chipKan(id) {
    (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
-  ['Leesboeken', ['qasas', 'qirat', 'gram']],
+  ['Leesboeken', ['qasas', 'qirat']],
   [REEKSEN[0].naam, REEKSEN[0].boeken],
   [REEKSEN[2].naam, REEKSEN[2].boeken],
   [REEKSEN[3].naam, REEKSEN[3].boeken],
+  /* v156: de grammatica is geen leesboek: eigen plek, helemaal achteraan */
+  ['Grammatica', ['gram']],
 ];
 const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
