@@ -26,6 +26,7 @@ const S = {
   vraag: null,     // huidige oefenvraag
   antwoord: null,  // gegeven antwoord
   score: {},       // {lesnr: {lemma-id: aantal keer goed}}
+  rt: {},          // v160: lesroute, per les de stops die af zijn
   zin: 0,          // welke zin je nu oefent
   hints: {},       // {lesnr: {zinindex: aantal gevraagde woorden}}
   open: 0,         // hoeveel woorden nu onthuld zijn
@@ -161,6 +162,7 @@ function pak() {
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
     dagen: [...S.dagen].sort((a, b) => a - b).slice(-120),
     beheers: S.beheers || {},   /* grammatica: antwoorden om beheersing te meten */
+    rt: S.rt || {},             /* v160: lesroute, per les de stops die af zijn */
     gram: S.gram || {}, uitstap: S.uitstap || null, gramLes: S.gramLes || 'al', gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
     /* Wat je in stap 1 of 6 hebt aangetikt is nog niet vastgelegd — dat
        gebeurt pas met de knop onderaan. Toch bewaren we het, met een merkje
@@ -184,6 +186,7 @@ function zet(r) {
   S.dagen = new Set(r.dagen || []);
   S.gram = gramMig(r.gram);
   S.beheers = r.beheers || {};
+  S.rt = r.rt || {};
   S.gramLes = gramLesMig(r.gramLes); S.uitstap = r.uitstap || null; S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
@@ -264,6 +267,11 @@ function samenvoeg(a, b) {
         for (const x of [...((a.beheers || {})[k] || []), ...((b.beheers || {})[k] || [])]) m.set(x[0] + '.' + x[2], x);
         uit[k] = [...m.values()].sort((p, q) => p[0] - q[0]).slice(-40);
       }
+      return uit;
+    })(),
+    rt: (() => {                /* per les de stops die af zijn, van beide kanten */
+      const uit = {};
+      for (const k of new Set([...Object.keys(a.rt || {}), ...Object.keys(b.rt || {})])) uit[k] = unie((a.rt || {})[k], (b.rt || {})[k]);
       return uit;
     })(),
     gramLes: gramLesMig(nieuwste.gramLes), uitstap: nieuwste.uitstap || null, gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
@@ -579,6 +587,7 @@ async function laadLes(boek, nr) {
 async function gaNaar(boek, nr) {
   Stem.stop(); Opname.stop();
   S.scherm = 'les'; S.laatst = 'les'; S.uitstap = null; GZ = null;
+  RT.stop = null; RT.van = null;
   S.boek = boek; S.les = nr; S.stap = 0; S.zin = 0; S.open = 0; S.klaar = false;
   S.geklikt = new Set(); S.vraag = null; S.antwoord = null;
   for (const k in GRAM_KEUZE) delete GRAM_KEUZE[k];   /* bij elke les opnieuw de oudste 3 */
@@ -2662,6 +2671,7 @@ function tekenSchrijven() {
   blad.appendChild(el('h2', null, 'Schrijven — ' + lesNaam(S.les, S.boek, true)));
   if (!R.items.length) {
     blad.appendChild(el('p', 'uitleg', 'In deze les zijn geen woorden om te schrijven.'));
+    if (inRoute()) return blad;
     const v = el('button', 'knop', 'Naar de herhaling');
     v.onclick = () => { S.stap = 5; teken(); window.scrollTo(0, 0); };
     blad.appendChild(v); return blad;
@@ -2685,6 +2695,12 @@ function tekenSchrijven() {
     };
     const o = el('button', 'knop zacht', 'Nog een keer');
     o.onclick = () => { S.schr = null; teken(); window.scrollTo(0, 0); };
+    if (inRoute()) {
+      /* de fouten gaan als aangetikt mee naar de herhaling */
+      RT.prim = { t: 'Verder', f: () => { RT.voorHerh = new Set(fout.flatMap(x => x.item.ids.filter(id => schrInhoud({ ids: [id] })))); S.schr = null; rtAf(); } };
+      a.appendChild(o); blad.appendChild(a);
+      return blad;
+    }
     a.appendChild(n); a.appendChild(o); blad.appendChild(a);
     return blad;
   }
@@ -2750,14 +2766,19 @@ function tekenSchrijven() {
     blad.appendChild(kb);
   }
   const a = el('div', 'acties');
+  if (inRoute()) {
+    RT.prim = R.gecheckt ? { t: R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag', f: () => { R.i++; R.invoer = ''; R.gecheckt = false; teken(); window.scrollTo(0, 0); } }
+      : { t: 'Controleer', f: controleer };
+    if (R.i > 0) RT.terug = () => { R.i--; R.invoer = ''; R.gecheckt = false; teken(); window.scrollTo(0, 0); };
+  }
   if (!R.gecheckt) {
     const c = el('button', 'knop', 'Controleer');
     c.onclick = controleer;
-    a.appendChild(c);
+    if (!inRoute()) a.appendChild(c);
     const e = el('button', 'knop zacht', R.eigen ? 'Toetsenbord van de app' : 'Mijn eigen toetsenbord');
     e.onclick = () => { R.eigen = !R.eigen; teken(); };
     a.appendChild(e);
-  } else {
+  } else if (!inRoute()) {
     const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
     n.onclick = () => { R.i++; R.invoer = ''; R.gecheckt = false; teken(); window.scrollTo(0, 0); };
     a.appendChild(n);
@@ -2818,6 +2839,7 @@ function tekenLuisteren() {
   const naarSpreken = () => { S.stap = 4; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; teken(); window.scrollTo(0, 0); };
   if (!R.items.length) {
     blad.appendChild(el('p', 'uitleg', 'In deze les is niets om te beluisteren.'));
+    if (inRoute()) return blad;
     const v = el('button', 'knop', 'Naar spreken'); v.onclick = naarSpreken; blad.appendChild(v);
     return blad;
   }
@@ -2826,6 +2848,7 @@ function tekenLuisteren() {
     const a = el('div', 'acties');
     const n = el('button', 'knop', 'Klaar — naar spreken'); n.onclick = naarSpreken;
     const o = el('button', 'knop zacht', 'Nog een keer'); o.onclick = () => { S.lst = null; teken(); window.scrollTo(0, 0); };
+    if (inRoute()) { RT.prim = { t: 'Verder', f: () => { S.lst = null; rtAf(); } }; a.appendChild(o); blad.appendChild(a); return blad; }
     a.appendChild(n); a.appendChild(o); blad.appendChild(a);
     return blad;
   }
@@ -2863,8 +2886,9 @@ function tekenLuisteren() {
   if (R.keuze != null) {
     const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
     n.onclick = () => { R.i++; R.keuze = null; teken(); window.scrollTo(0, 0); };
-    a.appendChild(n);
-  }
+    if (inRoute()) RT.prim = { t: n.textContent, f: n.onclick }; else a.appendChild(n);
+  } else if (inRoute()) RT.prim = { t: 'Verder', uit: true };
+  if (inRoute() && R.i > 0) RT.terug = () => { R.i--; R.keuze = null; teken(); window.scrollTo(0, 0); };
   blad.appendChild(a);
   return blad;
 }
@@ -2903,10 +2927,16 @@ function tekenZinnen() {
   blad.appendChild(kaart);
 
   const a = el('div', 'acties');
+  if (inRoute()) {
+    RT.prim = !S.klaar ? { t: 'Ik heb het gezegd — laat zien', f: () => { S.klaar = true; teken(); } }
+      : i + 1 < zinnen.length ? { t: 'Volgende zin', f: () => { S.zin = i + 1; S.open = 0; S.klaar = false; teken(); window.scrollTo(0, 0); } }
+      : { t: 'Verder', f: rtAf };
+    if (i > 0) RT.terug = () => { S.zin = i - 1; S.open = 0; S.klaar = false; teken(); window.scrollTo(0, 0); };
+  }
   if (!S.klaar) {
     const g = el('button', 'knop', 'Ik heb het gezegd — laat zien');
     g.onclick = () => { S.klaar = true; teken(); };
-    a.appendChild(g);
+    if (!inRoute()) a.appendChild(g);
     if (S.open < z.woorden.length) {
       const wk = el('button', 'knop zacht',
         S.open === 0 ? 'Geef het eerste woord' : 'Geef nog een woord');
@@ -2925,12 +2955,12 @@ function tekenZinnen() {
       else { S.stap = 6; S.schr = null; }
       teken(); window.scrollTo(0, 0);
     };
-    a.appendChild(n);
+    if (!inRoute()) a.appendChild(n);
     const o = el('button', 'knop zacht', 'Nog een keer');
     o.onclick = () => { S.open = 0; S.klaar = false; teken(); };
     a.appendChild(o);
   }
-  if (i > 0) {
+  if (i > 0 && !inRoute()) {
     const v = el('button', 'knop zacht', 'Vorige');
     v.onclick = () => { S.zin = i - 1; S.open = 0; S.klaar = false; teken(); };
     a.appendChild(v);
@@ -3127,6 +3157,7 @@ function optiesDoos(opties, ar) {
   return el('div', 'opties' + (past ? ' twee' : ''));
 }
 function vasteKnop(n) {
+  if (inRoute()) { const f = n.onclick; RT.prim = { t: n.textContent, f: () => f && f() }; return el('div'); }
   const d = el('div', 'vast-balk');
   d.appendChild(n);
   return d;
@@ -3519,7 +3550,8 @@ function bkLijst(B, metUitslag) {
     if (metUitslag && st === 2) r = `${sc['@g' + pre.slice(2) + o.id] || 0} van ${sc['@n' + pre.slice(2) + o.id] || o.items.length} meteen goed`;
     if (st !== 2 && metUitslag) r = '<a>Nu doen</a>';
     li.appendChild(el('span', 'r', r));
-    li.onclick = () => { bkStart(i); teken(); window.scrollTo(0, 0); };
+    if (!inRoute()) li.onclick = () => { bkStart(i); teken(); window.scrollTo(0, 0); };
+    else li.classList.add('rt-vast');
     return li;
   };
   for (let i = 0; i < B.oef.length;) {
@@ -3598,7 +3630,7 @@ function tekenOefening() {
     blad.appendChild(el('p', 'bk-sub', `${N.n} oefeningen · van makkelijk naar moeilijk. ` +
       (B.allesBekend ? 'Je kent alle woorden van deze les al; het boekje oefent tien woorden uit de les.'
         : `Je oefent de ${B.woorden.length} ${B.woorden.length === 1 ? 'woord' : 'woorden'} die je nog niet kent.`)));
-    if (!S.gelezen.has(lesSleutel()) && !B.allesBekend)
+    if (!S.gelezen.has(lesSleutel()) && !B.allesBekend && !inRoute())
       blad.appendChild(el('p', 'bk-tip', 'Tip: lees eerst de tekst (stap 1) en tik de woorden aan die je niet kent. Dan oefent het boekje alleen die woorden.'));
     blad.appendChild(bkBalk(N.af / N.n, `${N.af} van ${N.n} gedaan`));
     blad.appendChild(bkLijst(B, false));
@@ -3607,6 +3639,10 @@ function tekenOefening() {
     const b = el('button', 'knop bk-breed', eerste < 0 ? 'Naar het overzicht' : (gedaan ? 'Verder met oefening ' : 'Begin met oefening ') +
       N.nr[eerste] + (B.oef[eerste].deel ? ', deel ' + B.oef[eerste].deel : ''));
     b.onclick = () => { bkStart(eerste < 0 ? B.oef.length : eerste); teken(); window.scrollTo(0, 0); };
+    if (inRoute()) {
+      RT.prim = eerste < 0 ? { t: 'Verder', f: rtAf } : { t: gedaan ? 'Verder met oefening ' + N.nr[eerste] : 'Begin', f: b.onclick };
+      return blad;
+    }
     a.appendChild(b);
     blad.appendChild(a);
     bkExtra(blad);
@@ -3622,6 +3658,7 @@ function tekenOefening() {
     blad.appendChild(bkLijst(B, true));
     blad.appendChild(volgendeKnop('Naar spreken →', 4));
     blad.appendChild(el('p', 'bk-noot', 'Woorden die je vaker wilt zien, komen terug bij je moeilijke woorden.'));
+    if (inRoute()) { RT.terug = () => { bkStart(-1); teken(); window.scrollTo(0, 0); }; return blad; }
     bkExtra(blad);
     return blad;
   }
@@ -3629,7 +3666,14 @@ function tekenOefening() {
   /* ---- een oefening ---- */
   const o = B.oef[B.nu], st = B.st;
   if (B.melding) blad.appendChild(el('div', 'bk-melding', esc(B.melding)));
-  blad.appendChild(bkStrook(B));
+  if (inRoute()) {
+    /* in de route: geen nummertjes om te springen; de kop zegt welke oefening */
+    RT.prim = { t: 'Verder', uit: true };
+    RT.over = () => bkAf(false);
+    RT.terug = () => { bkStart(-1); teken(); window.scrollTo(0, 0); };
+    RT.kop = { t: 'Oefenen · ' + BK_OEF[o.soort].naam, sub: `Oefening ${N.nr[B.nu]} van ${N.n}`, n: N.n, nu: N.nr[B.nu] - 1,
+               af: j => B.oef.every((x, i) => N.nr[i] !== j + 1 || bkStand(x) === 2) };
+  } else blad.appendChild(bkStrook(B));
   const tr = el('div', 'bk-titel');
   tr.appendChild(el('b', null, `${N.nr[B.nu]}. ${esc(bkNaam(o))}`));
   tr.appendChild(el('span', null, `oefening ${N.nr[B.nu]} van ${N.n}`));
@@ -3651,6 +3695,7 @@ function tekenOefening() {
     else bkKeuzeKaart(blad, o, st.vraag);
   }
 
+  if (inRoute()) return blad;
   const onder = el('div', 'bk-onder');
   const ov = el('button', 'bk-over', 'Overslaan →');
   ov.onclick = () => bkAf(false);
@@ -4526,6 +4571,7 @@ function tekenVormVraag(blad, soort) {
 }
 
 function volgendeKnop(tekst, stap) {
+  if (inRoute()) return el('div');
   const a = el('div', 'acties');
   const b = el('button', 'knop', tekst);
   b.onclick = () => { S.stap = stap; teken(); window.scrollTo(0, 0); };
@@ -5449,6 +5495,8 @@ function teken() {
   document.body.classList.remove('prent-vol');
   zoomKnop();
   wiBoekKop(null);
+  RT.prim = null; RT.over = null; RT.terug = null; RT.kop = null;
+  queueMicrotask(rtNaTeken);
 
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
   if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
@@ -5463,6 +5511,10 @@ function teken() {
   const sp = splitsLes(S.les);
   /* "Extra teksten" bestaat niet in een les zonder oefenteksten */
   if (S.stap === 3 && !heeftExtra()) S.stap = 4;
+  /* v160: de lesroute. Geen stop open: de kaart. Een grammaticastop: de grammatica. */
+  if (RT.stop != null && !rtStops().some(x => x.id === RT.stop)) RT.stop = null;
+  if (RT.stop == null) { m.appendChild(tekenKaart()); return; }
+  if (RT.stop.startsWith('g:')) { m.appendChild(tekenGram()); rtGramKnoppen(); return; }
 
   /* ---- stap 1: lezen en aanklikken ---- */
   if (S.stap === 0) {
@@ -5476,17 +5528,23 @@ function teken() {
         if (S.geklikt.has(id)) S.gekend.delete(id);
         else { S.gekend.add(id); S.moeilijk.delete(id); }
       }
-      S.gelezen.add(lesSleutel()); S.geklikt = new Set(); S.stap = naStap(0); actief();
+      S.gelezen.add(lesSleutel()); S.geklikt = new Set(); actief();
+      if (inRoute()) { rtAf(); return; }
+      S.stap = naStap(0);
       bewaar(); teken(); window.scrollTo(0, 0);
     };
+    RT.prim = { t: 'Klaar met lezen', f: klaarMetLezen };
     const wisAlles = () => { S.geklikt = new Set(); bewaar(); teken(); };
     if (prentAan(L)) {
       /* prentenboek: de slotbladzijde neemt 'Klaar met lezen' over */
       maakPrent(blad, L.prent, { tel: telTekst, verder: klaarMetLezen, wis: S.geklikt.size ? wisAlles : null });
       m.appendChild(blad);
     } else {
-      const gz = gramZieBalk(L); if (gz) m.appendChild(gz);
-      else { const gt = gramTip(L); if (gt) m.appendChild(gt); }
+      /* v160: de grammatica staat nu in de route, niet meer boven de tekst */
+      if (!inRoute()) {
+        const gz = gramZieBalk(L); if (gz) m.appendChild(gz);
+        else { const gt = gramTip(L); if (gt) m.appendChild(gt); }
+      }
       if (prentKan(L)) m.appendChild(prentSchakel());
       const tel = el('div', 'balk-tekst');
       tel.style.marginTop = '16px';
@@ -5495,7 +5553,7 @@ function teken() {
       const a = el('div', 'acties');
       const b = el('button', 'knop', 'Klaar met lezen');
       b.onclick = klaarMetLezen;
-      a.appendChild(b);
+      if (!inRoute()) a.appendChild(b);
       if (S.geklikt.size) {
         const w = el('button', 'knop zacht', 'Alles wissen');
         w.onclick = wisAlles;
@@ -5556,7 +5614,7 @@ function teken() {
         '', false, new Set(t.nieuw || [])));
     }
     const volgX = volgendeLes();
-    if (volgX) {
+    if (volgX && !inRoute()) {
       const a = el('div', 'acties');
       const b = el('button', 'knop', 'Naar de volgende les');
       b.onclick = () => gaNaar(S.boek, volgX.nr);
@@ -5591,6 +5649,7 @@ function teken() {
     blad.appendChild(tel);
     const a = el('div', 'acties');
     const b = el('button', 'knop', 'Les afronden');
+    RT.prim = { t: 'Les afronden', f: () => b.onclick() };
     b.onclick = () => {
       for (const id of sp.alle) {
         if (S.geklikt.has(id)) { S.moeilijk.add(id); S.gekend.delete(id); }
@@ -5600,15 +5659,24 @@ function teken() {
       S.geklikt = new Set();
       const volg = volgendeLes();
       bewaar();
+      if (inRoute()) { rtAf(); return; }
       if (heeftExtra()) { S.stap = 3; teken(); window.scrollTo(0, 0); return; }
       if (volg) { gaNaar(S.boek, volg.nr); return; }
       teken(); window.scrollTo(0, 0);
     };
-    a.appendChild(b);
+    if (!inRoute()) a.appendChild(b);
     blad.appendChild(a);
     m.appendChild(blad);
     const md = tekenMoeilijk(); if (md) m.appendChild(md);
   }
+}
+/* v160: de knoppen van een grammaticastop */
+function rtGramKnoppen() {
+  const k = Gram.knop();
+  RT.prim = { t: k.t, uit: k.uit, f: () => k.klaar ? rtAf() : Gram.verder() };
+  RT.terug = () => { if (!Gram.terug()) { const v = rtVorige(); if (v) rtOpen(v.id); } };
+  RT.over = null;
+  rtOnderZet();
 }
 
 /* =====================================================================
@@ -6323,6 +6391,7 @@ function openGram(i, stap) {
 function tekenGram() {
   const h = Gram.host();
   h.classList.toggle('donker', !!S.donker);
+  h.classList.toggle('route', S.scherm === 'les');
   if (Gram.nu() !== gramIdx()) Gram.open(gramIdx(), S.gramStap || 'uitleg');
   return h;
 }
@@ -6365,6 +6434,7 @@ if (heeftGram()) {
     vink(nr, id) { const g = S.gram[nr] || (S.gram[nr] = {}); if (!g[id[0]]) { g[id[0]] = 1; bewaar(); } if (S.scherm === 'gram') tekenKop(); },
     klaar(nr, st) { const g = S.gram[nr] || (S.gram[nr] = {}); g.o = 1; g.st = Math.max(g.st || 0, st); actief(); bewaar(); },
     antwoord(id, vi, g) { if (id != null && vi != null) { bhLog(id, vi, g); bewaar(); } actief(); },
+    wijzig() { if (inRoute() && RT.stop && RT.stop.startsWith('g:')) rtGramKnoppen(); },
     volgende(i) { openGram(i); },
     eind(knoppen, volg) {
       if (!inUitstap()) return;
@@ -6379,6 +6449,217 @@ if (heeftGram()) {
     lijst() { S.uitstap = null; S.scherm = 'boeken'; S.boekTab = 'gram'; teken(); window.scrollTo(0, 0); },
   });
 }
+
+/* =====================================================================
+   v160: DE LESROUTE
+   Een les is een route van stops, van boven naar beneden: eerst de
+   grammatica van deze les, dan Lezen, Woorden, Oefenen, Luisteren, Spreken,
+   Schrijven, Herhaling (en Extra teksten). Je opent een les op de kaart; de
+   kameel staat bij de stop waar je bent. In een stop zie je alleen die stop,
+   met onderin altijd op dezelfde plek: de grote knop (door), Terug en
+   Overslaan. ✕ brengt je terug naar de kaart. Overslaan telt als af.
+   S.rt[les] = de ids van de stops die af zijn ('g:<gram-id>' of 's:<stap>').
+   ===================================================================== */
+const RT = { stop: null, van: null, prim: null, over: null, terug: null, kop: null, voorHerh: null };
+const rtAan = () => S.scherm === 'les' && !!S.index && !!les(S.les);
+const inRoute = () => rtAan() && RT.stop != null;
+function rtStops() {
+  const uit = [];
+  if (heeftGram()) {
+    /* de grammatica van deze les; wat hier al af of overgeslagen is blijft staan */
+    const sl = lesSleutel(), ids = new Set(gramVoorLes().map(x => x.id));
+    for (const id of GRAM_KEUZE[sl] || []) ids.add(id);
+    for (const k of S.rt[sl] || []) if (k.startsWith('g:')) ids.add(k.slice(2));
+    for (const x of Gram.LESSEN) if (ids.has(x.id))
+      uit.push({ id: 'g:' + x.id, soort: 'gram', x, naam: 'Grammatica', sub: x.kort || x.titel });
+  }
+  for (const n of pad()) uit.push({ id: 's:' + n, soort: 'stap', n, naam: STAPPEN[n].t });
+  return uit;
+}
+function rtIsAf(st) {
+  const sl = lesSleutel();
+  if ((S.rt[sl] || []).includes(st.id)) return true;
+  if (st.soort === 'gram') return gramAf(st.x);
+  /* een afgeronde les (ook van vóór de route): alles af, behalve Extra teksten die na de herhaling komen */
+  if (S.afgerond.has(sl)) return st.n !== 3;
+  return st.n === 0 && S.gelezen.has(sl);
+}
+const rtNu = stops => stops.findIndex(s => !rtIsAf(s));
+function rtZetAf(id) {
+  const sl = lesSleutel(), l = S.rt[sl] || (S.rt[sl] = []);
+  if (!l.includes(id)) l.push(id);
+}
+/* een stop openen */
+function rtOpen(id) {
+  Stem.stop(); Opname.stop(); BkGeluid.stop();
+  const st = rtStops().find(s => s.id === id);
+  if (!st) return;
+  RT.stop = id; RT.van = null; GZ = null;
+  if (st.soort === 'gram') {
+    S.gramLes = st.x.id; S.gramStap = 'uitleg';
+    Gram.open(Gram.LESSEN.indexOf(st.x), 'uitleg');
+  } else {
+    const i = st.n;
+    if (i === 0 || i === 5 || S.stap === 0 || S.stap === 5) S.geklikt = new Set();
+    /* wat je bij Schrijven fout had, staat in de herhaling al aangetikt */
+    if (i === 5 && RT.voorHerh) S.geklikt = RT.voorHerh;
+    RT.voorHerh = null;
+    S.stap = i; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; S.schr = null; S.antwoord = null;
+    if (i === 2) { const B = bkHuidig(); B.extra = null; bkStart(-1); }
+  }
+  bewaar(); teken(); window.scrollTo(0, 0);
+}
+/* klaar met de stop (of overgeslagen): terug naar de kaart, de kameel loopt door */
+function rtAf() {
+  const stops = rtStops(), i = stops.findIndex(s => s.id === RT.stop);
+  if (i >= 0) rtZetAf(stops[i].id);
+  RT.van = i; RT.stop = null;
+  Stem.stop(); Opname.stop(); BkGeluid.stop();
+  actief(); bewaar(); teken(); window.scrollTo(0, 0);
+}
+function rtSluit() {
+  Stem.stop(); Opname.stop(); BkGeluid.stop();
+  RT.stop = null; RT.van = null;
+  teken(); window.scrollTo(0, 0);
+}
+function rtVorige() {
+  const stops = rtStops(), i = stops.findIndex(s => s.id === RT.stop);
+  return i > 0 ? stops[i - 1] : null;
+}
+function rtNaarLessen() {
+  Stem.stop(); Opname.stop();
+  RT.stop = null; RT.van = null;
+  S.boekTab = chipVan(S.boek);
+  S.scherm = 'boeken'; teken(); window.scrollTo(0, 0);
+}
+
+/* ---- de kaart ---- */
+const KAMEEL = '<svg width="64" height="58" viewBox="0 0 64 58" aria-hidden="true"><ellipse cx="30" cy="55" rx="20" ry="3" fill="rgba(0,0,0,.18)"/>' +
+  '<g stroke="#6b4a12" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' +
+  '<path d="M14 36 L12 53 M20 37 L20 53 M38 37 L38 53 M44 36 L46 53" fill="none" stroke-width="4" stroke="#b98336"/>' +
+  '<path d="M10 38 C 6 30, 10 22, 16 22 C 19 12, 27 12, 29 20 C 32 14, 39 14, 41 22 C 45 22, 47 28, 47 34 C 47 40, 40 41, 30 41 C 20 41, 12 42, 10 38 Z" fill="#d9a24c"/>' +
+  '<path d="M44 30 C 48 24, 49 16, 50 10 C 51 6, 55 5, 58 7 L 61 9 C 62 11, 60 13, 57 12 L 55 12 C 54 18, 52 26, 47 34 Z" fill="#d9a24c"/>' +
+  '<circle cx="56" cy="8.5" r="1.2" fill="#3a2a0a" stroke="none"/>' +
+  '<path d="M22 21 C 24 17, 34 17, 35 21 L 34 26 L 23 26 Z" fill="#0B5D52"/>' +
+  '<rect x="24" y="11" width="10" height="8" rx="1.5" fill="#FFFDF8"/><path d="M29 11 L29 19" stroke="#0B5D52"/>' +
+  '<path d="M22 26 L 35 26" stroke="#C8921A" stroke-width="2.5"/></g></svg>';
+function tekenKaart() {
+  const stops = rtStops(), nu = rtNu(stops);
+  const m = document.getElementById('main');
+  const W = Math.max(300, Math.min(440, (m.clientWidth || 380) - 24));
+  const xL = Math.round(W * .36), xR = Math.round(W * .64), y0 = 74, dy = 66;
+  const pts = stops.map((_, i) => [i % 2 ? xR : xL, y0 + i * dy]);
+  const fy = y0 + stops.length * dy - 4;
+  const H = fy + 44;
+  pts.push([Math.round(W / 2), fy]);
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = pts[i - 1], [c, e] = pts[i], my = (b + e) / 2;
+    d += ` C ${a} ${my}, ${c} ${my}, ${c} ${e}`;
+  }
+  const k = el('div', 'rt-kaart');
+  k.style.width = W + 'px'; k.style.height = H + 'px';
+  k.innerHTML = `<svg class="rt-pad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d}"/></svg>`;
+  stops.forEach((st, i) => {
+    const [x, y] = pts[i], af = rtIsAf(st), isNu = i === nu;
+    const kl = af ? 'af' : isNu ? 'nu' : 'dicht';
+    const b = el('button', 'rt-stop ' + kl, af ? '✓' : String(i + 1));
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+    b.setAttribute('aria-label', `${st.naam}${st.sub ? ' ' + st.sub : ''}: ${af ? 'af, nog een keer doen' : isNu ? 'nu' : 'nog niet'}`);
+    if (af || isNu) b.onclick = () => rtOpen(st.id); else b.disabled = true;
+    k.appendChild(b);
+    const lab = el('div', 'rt-lab ' + kl + (x < W / 2 ? ' l' : ' r'),
+      esc(st.naam) + (st.sub ? `<small>${arSpan(esc(st.sub))}</small>` : ''));
+    if (x < W / 2) lab.style.right = (W - x + 32) + 'px'; else lab.style.left = (x + 32) + 'px';
+    lab.style.top = y + 'px';
+    if (af || isNu) lab.onclick = () => rtOpen(st.id);
+    k.appendChild(lab);
+  });
+  k.appendChild(Object.assign(el('div', 'rt-vlag', '🏁'), { style: `left:${W / 2}px;top:${fy}px` }));
+  const vl = el('div', 'rt-lab r' + (nu < 0 ? ' nu' : ''), 'Les klaar'); vl.style.left = (W / 2 + 24) + 'px'; vl.style.top = fy + 'px';
+  k.appendChild(vl);
+  /* de kameel: bij de stop waar je bent, of bij de vlag; komt hij net van een stop, dan loopt hij */
+  const doel = nu < 0 ? stops.length : nu;
+  const kam = el('div', 'rt-kameel', KAMEEL);
+  const zet = j => { const [x, y] = pts[j]; kam.style.left = x + 'px'; kam.style.top = (y - 30) + 'px'; kam.classList.toggle('spiegel', x < W / 2); };
+  const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van < pts.length ? RT.van : null;
+  zet(van != null ? van : doel);
+  k.appendChild(kam);
+  if (van != null) requestAnimationFrame(() => requestAnimationFrame(() => { kam.classList.add('loopt'); zet(doel); }));
+  RT.van = null;
+  const w = el('div', 'rt-kaart-wrap');
+  w.appendChild(k);
+  /* de stop waar je bent in beeld */
+  requestAnimationFrame(() => {
+    const y = pts[doel][1] + k.getBoundingClientRect().top + window.scrollY;
+    if (y > window.innerHeight * .55) window.scrollTo(0, y - window.innerHeight * .4);
+  });
+  return w;
+}
+
+/* ---- de kop en de knoppen onderin ---- */
+function rtKopZet() {
+  const x = document.getElementById('rtX'), ls = document.getElementById('rtLessen'), mt = document.getElementById('mobTitel');
+  const balk = document.getElementById('rtBalk');
+  const aan = rtAan();
+  document.body.classList.toggle('rt-aan', aan);
+  document.body.classList.toggle('rt-in', inRoute());
+  if (x) x.hidden = !inRoute();
+  if (ls) ls.hidden = !aan || inRoute();
+  if (balk) balk.hidden = !inRoute();
+  if (mt && !aan) mt.classList.remove('rt2');
+  if (!aan || !mt) return;
+  mt.classList.remove('kies'); mt.disabled = true; mt.classList.add('rt2');
+  const ms = document.getElementById('btnStap'); if (ms) ms.hidden = true;
+  const stops = rtStops();
+  if (!inRoute()) {
+    const L = les(S.les);
+    mt.innerHTML = `<b>${esc(titelVanLes())}</b><small>${L && lesKern(L.titel) ? arSpan(esc(lesKern(L.titel))) : '&nbsp;'}</small>`;
+    return;
+  }
+  if (RT.stop.startsWith('g:')) ['btnZichtMob', 'btnLeesMob'].forEach(id => { const k = document.getElementById(id); if (k) k.hidden = true; });
+  const i = stops.findIndex(s => s.id === RT.stop), st = stops[i];
+  const kop = RT.kop || { t: st ? st.naam : '', sub: `Stop ${i + 1} van ${stops.length}`, n: stops.length, nu: i, af: j => rtIsAf(stops[j]) };
+  mt.innerHTML = `<b>${esc(kop.t)}</b><small>${esc(kop.sub)}</small>`;
+  if (balk) {
+    balk.innerHTML = '';
+    for (let j = 0; j < kop.n; j++) balk.appendChild(el('i', j === kop.nu ? 'nu' : kop.af(j) ? 'af' : ''));
+  }
+}
+function rtOnderZet() {
+  const o = document.getElementById('rtOnder');
+  if (!o) return;
+  o.innerHTML = '';
+  o.hidden = !rtAan();
+  if (!rtAan()) return;
+  const stops = rtStops();
+  if (!inRoute()) {
+    const nu = rtNu(stops), volg = volgendeLes();
+    const b = el('button', 'rt-groot', nu >= 0
+      ? `Verder<small>Stop ${nu + 1} van ${stops.length} · ${esc(stops[nu].naam)}${stops[nu].soort === 'gram' ? ': ' + arSpan(esc(stops[nu].sub)) : ''}</small>`
+      : (volg ? 'Naar de volgende les' : 'Terug naar de lessen'));
+    b.onclick = () => nu >= 0 ? rtOpen(stops[nu].id) : volg ? gaNaar(S.boek, volg.nr) : rtNaarLessen();
+    o.appendChild(b);
+    return;
+  }
+  const p = RT.prim || { t: 'Verder', f: rtAf };
+  const g = el('button', 'rt-groot' + (p.uit ? ' uit' : ''), esc(p.t));
+  g.disabled = !!p.uit;
+  g.onclick = () => { if (!p.uit) p.f(); };
+  o.appendChild(g);
+  const r = el('div', 'rt-sec');
+  const vorige = rtVorige();
+  const t = el('button', 'rt-terug', '← Terug');
+  const tf = RT.terug || (vorige ? () => rtOpen(vorige.id) : null);
+  t.disabled = !tf;
+  t.onclick = () => tf && tf();
+  const ov = el('button', 'rt-over', 'Overslaan →');
+  ov.onclick = () => (RT.over || rtAf)();
+  r.appendChild(t); r.appendChild(ov);
+  o.appendChild(r);
+}
+/* na elk tekenen: wat de stop heeft klaargezet in RT.prim/over/terug/kop */
+function rtNaTeken() { rtKopZet(); rtOnderZet(); }
 
 /* ---------------- weergave: zoom en donkere modus ---------------- */
 function pasWeergaveToe() {
@@ -6461,6 +6742,8 @@ document.addEventListener('keydown', e => {
   if (s.classList.contains('aan')) s.classList.remove('aan'); else sluitPaneel();
 });
 
+document.getElementById('rtX').onclick = () => rtSluit();
+document.getElementById('rtLessen').onclick = () => rtNaarLessen();
 document.getElementById('btnWis').onclick = async () => {
   if (!confirm('Weet je het zeker?\n\nAl je voortgang wordt gewist: bekende woorden, ' +
       'moeilijke woorden en afgeronde lessen. Dit kan niet ongedaan worden.' +
@@ -6468,7 +6751,7 @@ document.getElementById('btnWis').onclick = async () => {
   localStorage.removeItem(Opslag.sleutel());
   S.gekend = new Set(); S.afgerond = new Set(); S.moeilijk = new Set();
   S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
-  S.gram = {}; S.beheers = {}; S.gh = null; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
+  S.gram = {}; S.beheers = {}; S.rt = {}; RT.stop = null; S.gh = null; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
   S.ov = null; S.paren = null; S.flits = null; S.zb = null; S.vv = {};
   /* het moment van wissen bewaren: andere apparaten met oude voortgang zien
      zo dat die weg moet, in plaats van hem terug te zetten */
