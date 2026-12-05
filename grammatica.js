@@ -77,7 +77,7 @@ function vraag() {
     const b = document.createElement('button'); if (v.ar) b.className = 'ar'; b.innerHTML = `<span class="k">${'ABCD'[j]}</span><span>${o.t}</span>`;
     b.onclick = () => {
       if (op.dataset.af) return; op.dataset.af = 1; if (o.g) goed++; b.classList.add(o.g ? 'goed' : 'fout'); op.children[vol.findIndex(x => x.g)].classList.add('goed');
-      if (H.antwoord) H.antwoord();
+      if (H.antwoord) H.antwoord(L.id, vi, o.g);
       const fb = $('#fb'); fb.className = 'fb ' + (o.g ? 'g' : 'f');
       fb.innerHTML = `<b>${o.g ? ['Goed zo!', 'Klopt!', 'Precies!'][vi % 3] : 'Bijna!'}</b>${arIn(v.u)}<button class="hoofd">${vi === V.length - 1 ? 'Bekijk je score' : 'Volgende'} →</button>`;
       fb.querySelector('button').onclick = () => { vi++; vraag(); };

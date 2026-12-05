@@ -139,6 +139,7 @@ function pak() {
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
     dagen: [...S.dagen].sort((a, b) => a - b).slice(-120),
+    beheers: S.beheers || {},   /* grammatica: antwoorden om beheersing te meten */
     gram: S.gram || {}, uitstap: S.uitstap || null, gramLes: S.gramLes || 'al', gramStap: S.gramStap || 'uitleg', laatst: S.laatst || 'les',
     /* Wat je in stap 1 of 6 hebt aangetikt is nog niet vastgelegd — dat
        gebeurt pas met de knop onderaan. Toch bewaren we het, met een merkje
@@ -161,6 +162,7 @@ function zet(r) {
   S.herhBron = r.herhBron || {};
   S.dagen = new Set(r.dagen || []);
   S.gram = gramMig(r.gram);
+  S.beheers = r.beheers || {};
   S.gramLes = gramLesMig(r.gramLes); S.uitstap = r.uitstap || null; S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
@@ -234,6 +236,15 @@ function samenvoeg(a, b) {
     herhBron: Object.assign({}, b.herhBron, a.herhBron),
     dagen: unie(a.dagen, b.dagen),
     gram: hoogste(gramMig(a.gram), gramMig(b.gram)),
+    beheers: (() => {           /* per les alle antwoorden van beide kanten, dubbele eruit, de laatste 40 */
+      const uit = {};
+      for (const k of new Set([...Object.keys(a.beheers || {}), ...Object.keys(b.beheers || {})])) {
+        const m = new Map();
+        for (const x of [...((a.beheers || {})[k] || []), ...((b.beheers || {})[k] || [])]) m.set(x[0] + '.' + x[2], x);
+        uit[k] = [...m.values()].sort((p, q) => p[0] - q[0]).slice(-40);
+      }
+      return uit;
+    })(),
     gramLes: gramLesMig(nieuwste.gramLes), uitstap: nieuwste.uitstap || null, gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
@@ -5405,6 +5416,7 @@ function teken() {
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
   if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
   if (S.scherm === 'herhaal') { m.appendChild(tekenHerhaal()); return; }
+  if (S.scherm === 'gramherh') { m.appendChild(tekenGramHerh()); return; }
   if (S.scherm === 'vandaag') { m.appendChild(tekenVandaag()); return; }
   if (S.scherm === 'boeken') { m.appendChild(tekenBoeken()); return; }
   if (S.scherm === 'instel') { m.appendChild(tekenInstel()); return; }
@@ -5577,7 +5589,7 @@ const TABS = [
   ['instel', 'Instellingen', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
 ];
 const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
-const tabVan = sc => sc === 'les' || sc === 'gram' ? 'les' : sc === 'lijst' ? 'woorden' : sc === 'herhaal' ? 'vandaag' : sc;
+const tabVan = sc => sc === 'les' || sc === 'gram' ? 'les' : sc === 'lijst' ? 'woorden' : sc === 'herhaal' || sc === 'gramherh' ? 'vandaag' : sc;
 const TabY = {};
 const heeftGram = () => typeof Gram !== 'undefined';
 
@@ -5639,7 +5651,7 @@ function naarTab(id) {
   TabY[nu] = window.scrollY;
   if (id === nu) {
     /* nog eens op dezelfde tab: terug naar boven (en uit Woorden herhalen) */
-    if (S.scherm === 'herhaal') { S.scherm = 'vandaag'; teken(); }
+    if (S.scherm === 'herhaal' || S.scherm === 'gramherh') { S.scherm = 'vandaag'; S.gh = null; teken(); }
     window.scrollTo(0, 0); return;
   }
   S.scherm = id === 'les' ? (S.laatst === 'gram' ? 'gram' : 'les') : id === 'woorden' ? 'lijst' : id;
@@ -5726,6 +5738,20 @@ function tekenVandaag() {
     h.appendChild(k);
   }
   f.appendChild(h);
+
+  /* ---- grammatica bijhouden (v157) ---- */
+  if (heeftGram() && Gram.LESSEN.some(gramAf)) {
+    const g = el('div', 'vk vk-gram');
+    g.appendChild(el('div', 'vk-lbl', 'Grammatica bijhouden'));
+    const afL = Gram.LESSEN.filter(gramAf), beh = afL.filter(x => bhStatus(x.id) === 'beheerst').length;
+    const te = bhTeDoen().length;
+    g.appendChild(el('div', 'vk-t', `<b>${te ? te + (te === 1 ? ' les' : ' lessen') + ' om te herhalen' : 'Klaar voor vandaag'}</b>` +
+      (te ? `<span class="min">±${Math.max(1, Math.round(Math.min(te, BH_RONDE) * 0.4))} min</span>` : '')));
+    g.appendChild(el('div', 'vk-kl', `${beh} van ${afL.length} afgeronde ${afL.length === 1 ? 'les' : 'lessen'} beheerst`));
+    g.appendChild(el('div', 'vk-balk', `<i style="width:${Math.round(beh / afL.length * 100)}%"></i>`));
+    if (te) { const k = el('button', 'knop', 'Grammatica herhalen'); k.onclick = naarGramHerh; g.appendChild(k); }
+    f.appendChild(g);
+  }
 
   /* ---- deze week ---- */
   const w = el('div', 'vk vk-week-blok');
@@ -6102,17 +6128,143 @@ function gramLijst() {
   const g = el('div', 'gl');
   g.appendChild(el('div', 'gl-kop', `<b>Basis grammatica</b>${L.length} lessen · uitleg, voorbeelden en oefenen` +
     `<div class="vk-balk"><i style="width:${Math.round(af / L.length * 100)}%"></i></div>`));
+  const te = bhTeDoen().length;
+  if (te) {
+    const k = el('button', 'knop zacht gl-herh', `Grammatica herhalen · ${te} ${te === 1 ? 'les' : 'lessen'}`);
+    k.onclick = naarGramHerh; g.appendChild(k);
+  }
   L.forEach((x, i) => {
     /* v147: geen kopjes 'Vóór Qaṣaṣ les N' meer; de volgorde blijft die van Qaṣaṣ */
     const s = S.gram[x.id] || {}, nu = x.id === S.gramLes && !s.o;
     const st = s.st || 0;
     const r = el('button', 'gl-rij', `<span class="n${s.o ? ' v' : nu ? ' nu' : ''}">${s.o ? '✓' : x.nr}</span>` +
-      `<span class="t">${arSpan(esc(x.titel))}</span>` + (s.o ? `<span class="s" aria-label="${st} van 3 sterren">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : ''));
+      `<span class="t">${arSpan(esc(x.titel))}</span>` + (s.o ? `<span class="bh-st ${bhStatus(x.id)}">${BH_LABEL[bhStatus(x.id)]}</span>` : '')
+      + (s.o ? `<span class="s" aria-label="${st} van 3 sterren">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span>` : ''));
     r.onclick = () => { S.uitstap = null; openGram(i); };
     g.appendChild(r);
   });
   return g;
 }
+/* ---------------- grammatica: beheersen (v157) ----------------
+   'Af' zegt dat je een les hebt doorlopen; 'beheerst' zegt dat je het later
+   nog weet. Elk antwoord op een grammaticavraag wordt bewaard (tijd, goed,
+   welke vraag). Beheerst = van de laatste 5 antwoorden minstens 4 goed,
+   die goede antwoorden op minstens 2 verschillende dagen en op minstens
+   3 verschillende vragen. Na 30 dagen zonder oefenen zakt het weg. */
+const BH_MAX = 40, BH_RONDE = 6;
+const bhDag = t => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / 864e5);
+function bhLog(id, vi, g) {
+  if (!S.beheers) S.beheers = {};
+  const r = S.beheers[id] || (S.beheers[id] = []);
+  r.push([Date.now(), g ? 1 : 0, vi]);
+  if (r.length > BH_MAX) r.splice(0, r.length - BH_MAX);
+}
+function bhStatus(id) {
+  const r = (S.beheers || {})[id] || [];
+  if (!r.length) return 'nieuw';
+  const l5 = r.slice(-5), goed = l5.filter(x => x[1]);
+  const ok = l5.length >= 5 && goed.length >= 4 &&
+    new Set(goed.map(x => bhDag(x[0]))).size >= 2 && new Set(goed.map(x => x[2])).size >= 3;
+  if (!ok) return 'bezig';
+  return Date.now() - r[r.length - 1][0] > 30 * 864e5 ? 'wegzakkend' : 'beheerst';
+}
+/* te herhalen: af, niet (meer) beheerst, en vandaag nog niet geoefend */
+function bhTeDoen() {
+  if (!heeftGram()) return [];
+  const nu = hhVandaag();
+  return Gram.LESSEN.filter(x => {
+    if (!gramAf(x) || bhStatus(x.id) === 'beheerst') return false;
+    const r = (S.beheers || {})[x.id] || [];
+    return !r.length || bhDag(r[r.length - 1][0]) < nu;
+  });
+}
+function bhMaak() {
+  const lessen = bhTeDoen().map(x => ({ x, t: ((S.beheers || {})[x.id] || []).slice(-1).map(r => r[0])[0] || 0 }))
+    .sort((a, b) => a.t - b.t).map(o => o.x);
+  const items = [];
+  /* per les eerst een vraag die je de laatste keer niet goed had of nog niet deed */
+  for (let ronde = 0; items.length < BH_RONDE && ronde < 3; ronde++) {
+    for (const x of lessen) {
+      if (items.length >= BH_RONDE) break;
+      const r = (S.beheers || {})[x.id] || [];
+      const recentGoed = new Set(r.slice(-6).filter(a => a[1]).map(a => a[2]));
+      const al = new Set(items.filter(it => it.id === x.id).map(it => it.vi));
+      const kan = x.vragen.map((_, i) => i).filter(i => !al.has(i));
+      if (!kan.length) continue;
+      const voorkeur = kan.filter(i => !recentGoed.has(i));
+      const vi = meng(voorkeur.length ? voorkeur : kan)[0];
+      items.push({ id: x.id, vi, k: meng(x.vragen[vi].k.map((t, j) => ({ t, g: j === x.vragen[vi].g }))) });
+    }
+  }
+  return meng(items);
+}
+const bhAr = t => String(t || '').replace(/([؀-ۿ][؀-ۿ\s؟،…]*[؀-ۿ؟])/g, '<span class="ar bh-ar">$1</span>');
+const BH_LABEL = { beheerst: 'beheerst', wegzakkend: 'herhalen', bezig: 'nog oefenen', nieuw: 'nog oefenen' };
+function naarGramHerh() {
+  TabY.vandaag = window.scrollY; S.gh = null; S.scherm = 'gramherh'; teken(); window.scrollTo(0, 0);
+}
+function tekenGramHerh() {
+  if (!S.gh) S.gh = { items: bhMaak(), i: 0, keuze: null, goed: 0 };
+  const R = S.gh, blad = el('div', 'blad schrijf bh');
+  blad.appendChild(el('h2', null, 'Grammatica herhalen'));
+  const terug = () => { S.gh = null; S.scherm = 'vandaag'; teken(); window.scrollTo(0, 0); };
+  if (!R.items.length) {
+    blad.appendChild(el('p', 'uitleg', 'Er staat vandaag geen grammatica klaar om te herhalen. Lessen die je afrondt komen hier vanaf morgen terug, tot je ze beheerst.'));
+    const v = el('button', 'knop', 'Terug naar vandaag'); v.onclick = terug; blad.appendChild(v);
+    return blad;
+  }
+  if (R.i >= R.items.length) {
+    blad.appendChild(el('div', 'sch-score', `<b>${R.goed}</b> van ${R.items.length} goed`));
+    const ids = [...new Set(R.items.map(it => it.id))];
+    const lijst = el('div', 'bh-uitslag');
+    ids.forEach(id => {
+      const x = Gram.LESSEN.find(l => l.id === id), st = bhStatus(id);
+      lijst.appendChild(el('div', 'bh-rij', `<span class="t">${arSpan(esc(x.titel))}</span><span class="bh-st ${st}">${BH_LABEL[st]}</span>`));
+    });
+    blad.appendChild(lijst);
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Klaar'); n.onclick = terug; a.appendChild(n);
+    blad.appendChild(a);
+    return blad;
+  }
+  const it = R.items[R.i], x = Gram.LESSEN.find(l => l.id === it.id), v = x.vragen[it.vi];
+  blad.appendChild(el('div', 'balk', `<i style="width:${Math.round(100 * R.i / R.items.length)}%"></i>`));
+  blad.appendChild(el('div', 'balk-tekst', `${R.i + 1} van ${R.items.length}`));
+  const kaart = el('div', 'zinkaart sch-kaart');
+  kaart.appendChild(el('div', 'bh-bron', 'Grammatica les ' + x.nr + ' · ' + arSpan(esc(x.titel))));
+  kaart.appendChild(el('div', 'bh-q', bhAr(v.q)));
+  if (v.w) kaart.appendChild(el('div', 'ar bh-w', v.w));
+  const opt = el('div', 'lst-opties' + (v.ar ? ' ar' : ''));
+  it.k.forEach(o => {
+    const b = el('button', 'lst-optie', v.ar ? o.t : bhAr(o.t));
+    if (R.keuze != null) {
+      if (o.g) b.classList.add('goed'); else if (o === R.keuze) b.classList.add('fout');
+      b.disabled = true;
+    }
+    b.onclick = () => { R.keuze = o; if (o.g) R.goed++; bhLog(it.id, it.vi, o.g); actief(); bewaar(); teken(); };
+    opt.appendChild(b);
+  });
+  kaart.appendChild(opt);
+  if (R.keuze != null) {
+    const t = el('div', 'sch-antwoord');
+    t.appendChild(el('div', 'sch-oordeel', R.keuze.g ? 'Goed!' : 'Nog niet goed.'));
+    if (v.u) t.appendChild(el('div', 'bh-u', bhAr(v.u)));
+    kaart.appendChild(t);
+  }
+  blad.appendChild(kaart);
+  const a = el('div', 'acties');
+  if (R.keuze != null) {
+    const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
+    n.onclick = () => { R.i++; R.keuze = null; teken(); window.scrollTo(0, 0); };
+    a.appendChild(n);
+    const l = el('button', 'knop zacht', 'Les opnieuw bekijken');
+    l.onclick = () => { S.gh = null; S.uitstap = null; openGram(Gram.LESSEN.indexOf(x)); };
+    a.appendChild(l);
+  }
+  blad.appendChild(a);
+  return blad;
+}
+
 function openGram(i, stap) {
   const nr = Gram.LESSEN[i].id;
   Stem.stop(); Opname.stop();
@@ -6166,7 +6318,7 @@ if (heeftGram()) {
     stap(id) { S.gramStap = id; if (S.scherm === 'gram') { tekenKop(); bewaar(); } },
     vink(nr, id) { const g = S.gram[nr] || (S.gram[nr] = {}); if (!g[id[0]]) { g[id[0]] = 1; bewaar(); } if (S.scherm === 'gram') tekenKop(); },
     klaar(nr, st) { const g = S.gram[nr] || (S.gram[nr] = {}); g.o = 1; g.st = Math.max(g.st || 0, st); actief(); bewaar(); },
-    antwoord() { actief(); },
+    antwoord(id, vi, g) { if (id != null && vi != null) { bhLog(id, vi, g); bewaar(); } actief(); },
     volgende(i) { openGram(i); },
     eind(knoppen, volg) {
       if (!inUitstap()) return;
@@ -6270,7 +6422,7 @@ document.getElementById('btnWis').onclick = async () => {
   localStorage.removeItem(Opslag.sleutel());
   S.gekend = new Set(); S.afgerond = new Set(); S.moeilijk = new Set();
   S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
-  S.gram = {}; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
+  S.gram = {}; S.beheers = {}; S.gh = null; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
   S.ov = null; S.paren = null; S.flits = null; S.zb = null; S.vv = {};
   /* het moment van wissen bewaren: andere apparaten met oude voortgang zien
      zo dat die weg moet, in plaats van hem terug te zetten */
