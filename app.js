@@ -2628,7 +2628,7 @@ function schrMaak() {
 }
 /* een stukje van de opname afspelen, of anders de voorleesstem */
 let schrAudio = null;
-async function schrSpeel(item, z) {
+async function schrSpeel(item, z, snel) {
   Stem.stop(); Opname.stop();
   if (schrAudio) { schrAudio.pause(); schrAudio = null; }
   const k = lesSleutel();
@@ -2638,7 +2638,7 @@ async function schrSpeel(item, z) {
       const T = Opname.tijden[k] || {}, a = T[item.zi + '.' + item.van], b = T[item.zi + '.' + item.tot];
       if (a && b) {
         const au = new Audio('data/audio/' + k + '.mp3'); schrAudio = au;
-        au.playbackRate = Opname.tempo || 1;
+        au.playbackRate = (Opname.tempo || 1) * (snel || 1);
         const begin = Math.max(0, a[0] - 0.05), eind = b[1] + 0.08;
         au.addEventListener('loadedmetadata', () => { au.currentTime = begin; au.play().catch(() => {}); }, { once: true });
         au.addEventListener('timeupdate', () => { if (au.currentTime >= eind) au.pause(); });
@@ -2648,6 +2648,7 @@ async function schrSpeel(item, z) {
     } catch (e) { /* dan de voorleesstem */ }
   }
   const tekst = (item.soort === 'gat' || item.heel) ? Stem.zinTekst(z) : item.tekst;
+  if (snel && snel !== 1) { const t0 = S.tempo; S.tempo = (t0 || 0.9) * snel; Stem.zeg(tekst, null); S.tempo = t0; return; }
   Stem.zeg(tekst, null);
 }
 /* letter voor letter vergelijken (zonder klinkertekens): wat klopt, wat niet */
@@ -2828,8 +2829,16 @@ function lstMaak() {
     const rest = [...meng(x.vars).slice(0, 3), ...extra].filter((v, i, a) => a.indexOf(v) === i && v !== x.tekst).slice(0, 3);
     return { ...x, opties: meng([x.tekst, ...rest]), goed: x.tekst };
   });
-  const nW = nr < 40 ? 5 : 3, nZ = 8 - Math.min(nW, wq.length);
-  return meng([...meng(wq).slice(0, nW), ...meng(zq).slice(0, nZ)]);
+  /* v162: alleen zinnen. Bij 'welk woord hoor je?' zag je het antwoord al aan
+     het woord uit de tekst, ook zonder te luisteren. */
+  void wq;
+  return meng(zq).slice(0, 10);
+}
+const LST_SNEL = [[1, 'Normaal'], [0.75, 'Langzaam'], [0.55, 'Heel langzaam']];
+function lstSnel() {
+  let w = 1;
+  try { w = Number(localStorage.getItem('qiraa.lstsnel')) || 1; } catch (e) {}
+  return LST_SNEL.some(x => x[0] === w) ? w : 1;
 }
 function tekenLuisteren() {
   const L = les(S.les), sl = lesSleutel();
@@ -2857,11 +2866,21 @@ function tekenLuisteren() {
   blad.appendChild(el('div', 'balk-tekst', `${R.i + 1} van ${R.items.length}`));
   const kaart = el('div', 'zinkaart sch-kaart');
   kaart.appendChild(el('div', 'sch-vraag', item.soort === 'zin' ? 'Wat hoor je? Kies de vertaling' : 'Welk woord hoor je?'));
-  const sp = el('button', 'sch-speel', '&#9654; Luister');
-  sp.onclick = () => schrSpeel(item, z);
+  /* v162: één afspeelknop, eronder de snelheid; die blijft staan (per apparaat) */
+  const snel = lstSnel();
+  const sp = el('button', 'lst-play', '&#9654;'); sp.setAttribute('aria-label', 'Luister');
+  sp.onclick = () => schrSpeel(item, z, snel);
   kaart.appendChild(sp);
+  const seg = el('div', 'lst-snel');
+  for (const [w, t] of LST_SNEL) {
+    const b = el('button', w === snel ? 'a' : '', t);
+    b.setAttribute('aria-pressed', String(w === snel));
+    b.onclick = () => { try { localStorage.setItem('qiraa.lstsnel', String(w)); } catch (e) {} schrSpeel(item, z, w); teken(); };
+    seg.appendChild(b);
+  }
+  kaart.appendChild(seg);
   /* één keer vanzelf afspelen als de vraag verschijnt */
-  if (R.gespeeld !== R.i) { R.gespeeld = R.i; setTimeout(() => schrSpeel(item, z), 250); }
+  if (R.gespeeld !== R.i) { R.gespeeld = R.i; setTimeout(() => schrSpeel(item, z, snel), 250); }
   const opt = el('div', 'lst-opties' + (item.soort === 'woord' ? ' ar' : ''));
   item.opties.forEach(o => {
     const b = el('button', 'lst-optie', esc(o));
