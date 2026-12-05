@@ -53,7 +53,28 @@ const STAPPEN = [
   { t: 'Luisteren' },   /* v156: zonder tekst luisteren, vóór Spreken */
 ];
 const heeftExtra = () => { const L = les(S.les); return !!(L && L.oefen && L.oefen.length); };
-const volgorde = () => heeftExtra() ? [0, 1, 2, 7, 4, 6, 5, 3] : [0, 1, 2, 7, 4, 6, 5];
+/* v158: een korte kernroute (Lezen, Woorden, Oefenen, Herhaling) en daarna
+   de extra's (Luisteren, Spreken, Schrijven). Niets is op slot; de knoppen
+   sturen je langs de kern. Wie de extra's doet, gaat na Oefenen via
+   Luisteren → Spreken → Schrijven alsnog naar de Herhaling.
+   Bij een les waar minder dan 50% van de woorden al eerder voorkwam
+   (dekking, uit voeg_dekking.py) komen de Woorden vóór het Lezen. */
+const EXTRA_STAP = new Set([7, 4, 6]);
+const woordenEerst = () => {
+  const b = S.index && boekNu(), l = b && b.lessen.find(x => x.nr === S.les);
+  return !!(l && typeof l.dekking === 'number' && l.dekking < 50);
+};
+const kernStappen = () => [...(woordenEerst() ? [1, 0] : [0, 1]), 2, 5, ...(heeftExtra() ? [3] : [])];
+const volgorde = () => [...kernStappen(), 7, 4, 6];
+/* de weg die je werkelijk loopt, voor de vinkjes */
+const pad = () => { const k = kernStappen(); return [k[0], k[1], 2, 7, 4, 6, 5, ...(heeftExtra() ? [3] : [])]; };
+const naStap = i => { const k = kernStappen(); return k[k.indexOf(i) + 1]; };
+function naarStap(i) {
+  Stem.stop(); Opname.stop();
+  if (i === 0 || i === 5 || S.stap === 0 || S.stap === 5) S.geklikt = new Set();
+  S.stap = i; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; S.schr = null; S.antwoord = null;
+  bewaar(); teken(); window.scrollTo(0, 0);
+}
 
 /* Voor- en achtervoegsels: die plak je aan een woord vast, ze zijn zelf geen
    woord om te markeren of te overhoren. */
@@ -567,6 +588,7 @@ async function gaNaar(boek, nr) {
       '<div class="blad"><div class="fout">' + esc(e.message) + '</div></div>';
     return;
   }
+  S.stap = volgorde()[0];
   bewaar(); teken(); window.scrollTo(0, 0);
 }
 
@@ -856,11 +878,12 @@ function tekenKop() {
   const bk0 = document.getElementById('boekKies');
   if (bk0 && S.index.boeken.length > 1) bk0.style.display = 'block';
   if (S.stap === 3 && !heeftExtra()) S.stap = 4;
-  const vg = volgorde(), plekNu = vg.indexOf(S.stap);
+  const vg = volgorde(), wegNu = pad().indexOf(S.stap), lesAf = S.afgerond.has(lesSleutel());
   vg.forEach((i, plek) => {
-    const s = STAPPEN[i];
-    const af = plek < plekNu || S.afgerond.has(lesSleutel());
-    const b = el('button', 'stap' + (af ? ' klaar' : ''), `<i>${af ? '\u2713' : plek + 1}</i>${s.t}`);
+    const s = STAPPEN[i], extra = EXTRA_STAP.has(i);
+    const af = pad().indexOf(i) < wegNu || (lesAf && !extra);
+    if (extra && i === 7) st.appendChild(el('span', 'stap-extra-lbl', 'Extra'));
+    const b = el('button', 'stap' + (af ? ' klaar' : '') + (extra ? ' extra' : ''), `<i>${af ? '\u2713' : plek + 1}</i>${s.t}`);
     b.setAttribute('aria-current', i === S.stap);
     b.onclick = () => {
       /* elke leesronde begint schoon: wat je vorige keer aantikte staat er niet meer */
@@ -888,7 +911,8 @@ function tekenKop() {
   if (ms) {
     ms.hidden = S.scherm !== 'les';
     /* 'Oefenen 3/6 ▾': je ziet meteen in welke stap je zit */
-    ms.innerHTML = esc(STAPPEN[S.stap].t) + ' ' + (volgorde().indexOf(S.stap) + 1) + '/' + volgorde().length + ' &#9662;';
+    const kn = kernStappen();
+    ms.innerHTML = esc(STAPPEN[S.stap].t) + ' ' + (EXTRA_STAP.has(S.stap) ? '· extra' : (kn.indexOf(S.stap) + 1) + '/' + kn.length) + ' &#9662;';
   }
   st.querySelectorAll('.stap').forEach(b => b.addEventListener('click', sluitMenus));
   meetKop();
@@ -1667,7 +1691,7 @@ function maakPrent(blad, scenes, klaar) {
   slot.appendChild(si);
   const st = el('div', 'prent-slot-titel'); st.textContent = titel ? titel.textContent : '';
   slot.appendChild(st);
-  slot.appendChild(el('p', '', 'Je hebt het verhaal gelezen.<br>Nu de woorden van deze les.'));
+  slot.appendChild(el('p', '', 'Je hebt het verhaal gelezen.<br>' + (naStap(0) === 1 ? 'Nu de woorden van deze les.' : 'Nu het oefenboekje.')));
   slot.appendChild(el('div', 'prent-slot-tel', esc(klaar.tel)));
   const verder = el('button', 'knop', 'Naar de woordenlijst →');
   verder.onclick = () => { document.body.classList.remove('prent-vol'); zoomKnop(); klaar.verder(); };
@@ -3134,9 +3158,14 @@ function eindeKnoppen(huidig, opruimen) {
     n.onclick = () => { if (opruimen) opruimen(); S.ovModus = vg[0]; teken(); window.scrollTo(0, 0); };
     a.appendChild(n);
   }
-  const d = el('button', 'knop' + (vg ? ' zacht' : ''), 'Naar luisteren');
-  d.onclick = () => { if (opruimen) opruimen(); S.stap = 7; S.lst = null; teken(); window.scrollTo(0, 0); };
+  const d = el('button', 'knop' + (vg ? ' zacht' : ''), 'Naar de herhaling');
+  d.onclick = () => { if (opruimen) opruimen(); naarStap(5); };
   a.appendChild(d);
+  if (!vg) {
+    const x = el('button', 'knop zacht', 'Eerst extra oefenen: luisteren, spreken, schrijven');
+    x.onclick = () => { if (opruimen) opruimen(); naarStap(7); };
+    a.appendChild(x);
+  }
   return a;
 }
 
@@ -5439,7 +5468,7 @@ function teken() {
         if (S.geklikt.has(id)) S.gekend.delete(id);
         else { S.gekend.add(id); S.moeilijk.delete(id); }
       }
-      S.gelezen.add(lesSleutel()); S.geklikt = new Set(); S.stap = 1; actief();
+      S.gelezen.add(lesSleutel()); S.geklikt = new Set(); S.stap = naStap(0); actief();
       bewaar(); teken(); window.scrollTo(0, 0);
     };
     const wisAlles = () => { S.geklikt = new Set(); bewaar(); teken(); };
@@ -5472,7 +5501,7 @@ function teken() {
   /* ---- stap 2: woordenlijst ---- */
   else if (S.stap === 1) {
     m.appendChild(tekenLijst('Woorden — les ' + lesInHoofdstuk(S.les), '',
-      () => volgendeKnop('Naar de oefeningen', 2)));
+      () => naStap(1) === 0 ? volgendeKnop('Naar de tekst', 0) : volgendeKnop('Naar de oefeningen', 2)));
     const md = tekenMoeilijk(); if (md) m.appendChild(md);
   }
 
@@ -5697,12 +5726,12 @@ function tekenVandaag() {
     k.onclick = naarLes;
     v.appendChild(k);
   } else {
-    const L = les(S.les), vg = volgorde(), plek = Math.max(0, vg.indexOf(S.stap));
+    const L = les(S.les), vg = kernStappen(), extra = EXTRA_STAP.has(S.stap), plek = extra ? vg.indexOf(5) : Math.max(0, vg.indexOf(S.stap));
     const af = S.afgerond.has(lesSleutel());
     const volg = volgendeLes();
     v.appendChild(el('div', 'vk-t', `<b>${esc(titelVanLes())}</b>` + (L ? `<span class="ar">${esc(lesKern(L.titel) || L.titel)}</span>` : '')));
     v.appendChild(el('div', 'vk-kl', esc(boekNaam(S.boek)) + ' · ' +
-      (af ? 'afgerond' : `stap ${plek + 1} van ${vg.length}: ${STAPPEN[S.stap].t.toLowerCase()}`)));
+      (af ? 'afgerond' : extra ? 'extra oefenen: ' + STAPPEN[S.stap].t.toLowerCase() : `stap ${plek + 1} van ${vg.length}: ${STAPPEN[S.stap].t.toLowerCase()}`)));
     v.appendChild(el('div', 'vk-balk', `<i style="width:${af ? 100 : Math.round(plek / vg.length * 100)}%"></i>`));
     const k = el('button', 'knop', af && volg ? 'Naar de volgende les' : 'Verder met ' + STAPPEN[S.stap].t.toLowerCase());
     k.onclick = af && volg ? () => gaNaar(S.boek, volg.nr) : naarLes;

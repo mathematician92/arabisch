@@ -181,7 +181,7 @@ vragen:[
  {q:'Je stopt na dit woord. Hoe zeg je het?',w:'مَدْرَسَةٌ',k:['madrasatun','madrasah'],g:1,u:'Stoppen: een zachte h.'},
  {q:'Welk woord past?  اَلْبِنْتُ …',k:['كَبِيرٌ','كَبِيرَةٌ'],g:1,ar:1,u:'Het meisje is vrouwelijk, dus “groot” krijgt ook ة.'},
  {q:'Is مَدْرَسَةٌ een vrouw?',k:['ja','nee, maar het is wel een vrouwelijk woord'],g:1,u:'Een school is geen vrouw, maar het woord is vrouwelijk.'},
- {q:'Herhaling les 1 · hoe zeg je dit?',w:'اَلْمُعَلِّمَةُ',k:['al-moe\'allimatu','am-moe\'allimatu'],g:0,u:'Sukoon op de l: maanletter, je hoort ال.'},
+ {q:'Herhaling · hoe zeg je dit?',w:'اَلْمُعَلِّمَةُ',k:['al-moe\'allimatu','am-moe\'allimatu'],g:0,u:'Sukoon op de l: maanletter, je hoort ال.'},
 ],
 init(){
 wissel($('#k1k'),$('#k1w'),$('#k1u'),$('#k1b'),
@@ -220,7 +220,7 @@ vragen:[
  {q:'Hoe zeg je dit?',w:'مَدْرَسَةُ الْبِنْتِ',k:['madrasah al-binti','madrasatu l-binti'],g:1,u:'Je leest door: ة wordt t, en de a- van ال valt weg.'},
  {q:'Hoe zeg je “de pen van de leraar”?',k:['قَلَمُ الْمُعَلِّمِ','اَلْمُعَلِّمُ قَلَمٌ'],g:0,ar:1,u:'Eerst “de pen”, dan “van de leraar” met -i.'},
  {q:'Wat betekent dit?',w:'كِتَابُ وَلَدٍ',k:['het boek van de jongen','het boek van een jongen'],g:1,u:'-in (zonder ال) betekent “van een …”.'},
- {q:'Herhaling les 2 · welk woord is vrouwelijk?',k:['بَابٌ','مَدْرَسَةٌ'],g:1,ar:1,u:'مَدْرَسَةٌ eindigt op ة.'},
+ {q:'Herhaling · welk woord is vrouwelijk?',k:['بَابٌ','مَدْرَسَةٌ'],g:1,ar:1,u:'مَدْرَسَةٌ eindigt op ة.'},
 ],
 init(){
 
@@ -259,7 +259,7 @@ vragen:[
  {q:'Hoe eindigt het woord na لِـ?',k:['لِلْوَلَدُ','لِلْوَلَدِ'],g:1,ar:1,u:'Na bi-, li- en ka- krijgt het woord -i.'},
  {q:'Hoe schrijf je “voor de jongen”?',k:['لِالْوَلَدِ','لِلْوَلَدِ'],g:1,ar:1,u:'li- + ال schrijf je als لِلْ, met één alif minder.'},
  {q:'Wat betekent dit?',w:'فَقَالَ',k:['en toen zei hij','voordat hij zei'],g:0,u:'فَ fa- = en toen.'},
- {q:'Herhaling les 5 · wat betekent dit?',w:'بَابُ الْبَيْتِ',k:['de deur van het huis','het huis van de deur'],g:0,u:'Eerste woord “wat”, tweede woord “van wie”.'},
+ {q:'Herhaling · wat betekent dit?',w:'بَابُ الْبَيْتِ',k:['de deur van het huis','het huis van de deur'],g:0,u:'Eerste woord “wat”, tweede woord “van wie”.'},
 ],
 init(){
 
@@ -467,7 +467,7 @@ vragen:[
  {q:'Wie doet het?  فَتَحَ الْوَلَدُ الْبَابَ',k:['الْوَلَدُ','الْبَابَ'],g:0,ar:1,u:'Wie het doet eindigt op -u: al-waladu.'},
  {q:'Welk woord ondergaat het?  أَكَلَ الْوَلَدُ الْخُبْزَ',k:['الْوَلَدُ','الْخُبْزَ'],g:1,ar:1,u:'Het brood wordt gegeten: al-choebza, met -a.'},
  {q:'Waar staat het werkwoord in een verhaal meestal?',k:['vooraan','achteraan'],g:0,u:'Meestal vooraan: ذَهَبَ الْوَلَدُ.'},
- {q:'Herhaling les 9 · wat betekent dit?',w:'قَلَمُهَا',k:['zijn pen','haar pen'],g:1,u:'-haa = haar.'}],
+ {q:'Herhaling · wat betekent dit?',w:'قَلَمُهَا',k:['zijn pen','haar pen'],g:1,u:'-haa = haar.'}],
 klaar:'Je herkent nu een zin met en zonder werkwoord, en wie wat doet.',
 init(){
  wissel($('#k2k'),$('#k2w'),$('#k2u'),$('#k2b'),
@@ -888,7 +888,7 @@ vragen:[
  {q:'Hoe eindigt het werkwoord na لَمْ?',k:['met sukoon: يَذْهَبْ','met -u: يَذْهَبُ'],g:0,u:'Na لَمْ: sukoon.'},
  {q:'Wat betekent dit?',w:'لَا تَأْكُلْ',k:['eet niet!','hij eet niet'],g:0,u:'لَا + تَ … met sukoon = verbod.'},
  {q:'Hoe zeg je “wij zullen niet gaan”?',k:['لَنْ نَذْهَبَ','لَمْ نَذْهَبْ'],g:0,ar:1,u:'لَنْ = zal niet; لَمْ = ging niet.'},
- {q:'Herhaling les 10 · wat betekent dit?',w:'اَلْبَيْتُ كَبِيرٌ',k:['het huis is groot','het grote huis'],g:0,u:'Zonder ال bij “groot”: een zin, het huis is groot.'}],
+ {q:'Herhaling · wat betekent dit?',w:'اَلْبَيْتُ كَبِيرٌ',k:['het huis is groot','het grote huis'],g:0,u:'Zonder ال bij “groot”: een zin, het huis is groot.'}],
 klaar:'Je kent nu de vier manieren om “niet” te zeggen.',
 init(){
  wissel($('#kbk'),$('#kbw'),$('#kbu'),$('#kbb'),{ar:'يَذْهَبُ',u:'yadhhabu',b:'hij gaat'},
@@ -989,7 +989,7 @@ vragen:[
  {q:'Hoe eindigt het woord na إِنَّ?',k:['op -a: إِنَّ اللَّهَ','op -u: إِنَّ اللَّهُ'],g:0,u:'Na إِنَّ en أَنَّ: -a.'},
  {q:'Wat betekent أَنَّ?',k:['dat','niet'],g:0,u:'أَعْرِفُ أَنَّكَ … = ik weet dat jij …'},
  {q:'Wat betekent dit?',w:'قَدْ ذَهَبَ',k:['hij is (al) gegaan','hij zal gaan'],g:0,u:'قَدْ + verleden tijd = al, echt.'},
- {q:'Herhaling les 11 · wat betekent dit?',w:'لَمْ يَكْتُبْ',k:['hij schreef niet','hij schrijft niet'],g:0,u:'لَمْ = niet, verleden tijd.'}],
+ {q:'Herhaling · wat betekent dit?',w:'لَمْ يَكْتُبْ',k:['hij schreef niet','hij schrijft niet'],g:0,u:'لَمْ = niet, verleden tijd.'}],
 klaar:'Je herkent nu de kleine woordjes die steeds terugkomen.',
 init(){
  wissel($('#kck'),$('#kcw'),$('#kcu'),$('#kcb'),{ar:'ذَهَبْتَ',u:'dhahabta',b:'jij bent gegaan'},
@@ -1090,7 +1090,7 @@ vragen:[
  {q:'Hoe zeg je هَذَا?',k:['hadhaa','haadhaa'],g:1,u:'Na de h komt een lange aa, ook al zie je geen alif: haadhaa.'},
  {q:'Welk woordje hoort bij بِنْتٌ?',k:['هَذَا','هَذِهِ'],g:1,ar:1,u:'بِنْتٌ is vrouwelijk, ook zonder ة.'},
  {q:'Wat betekent dit?',w:'فِي هَذِهِ الْقَرْيَةِ',k:['in dit dorp','dit is een dorp'],g:0,u:'فِي = in, en هَذِهِ الْقَرْيَةِ = dit dorp.'},
- {q:'Herhaling les 2 · welk woord is vrouwelijk?',k:['قَرْيَةٌ','بَيْتٌ'],g:0,ar:1,u:'ة aan het eind: een vrouwelijk woord.'}],
+ {q:'Herhaling · welk woord is vrouwelijk?',k:['قَرْيَةٌ','بَيْتٌ'],g:0,ar:1,u:'ة aan het eind: een vrouwelijk woord.'}],
 klaar:'Je weet nu wanneer je هَذَا en wanneer je هَذِهِ zegt.',
 init(){
  wissel($('#k1k'),$('#k1w'),$('#k1u'),$('#k1b'),
@@ -1172,7 +1172,7 @@ vragen:[
  {q:'Waar staat het beschrijvende woord?',k:['erachter','ervoor'],g:0,u:'Eerst het woord, dan de sifa: بَيْتٌ كَبِيرٌ.'},
  {q:'Wat betekent dit?',w:'أَصْنَامٌ كَثِيرَةٌ',k:['veel afgodsbeelden','een groot afgodsbeeld'],g:0,u:'كَثِيرٌ = veel. Bij meer dingen krijgt de sifa ة.'},
  {q:'Wat betekent جِدًّا?',w:'بَيْتٌ كَبِيرٌ جِدًّا',k:['heel','niet'],g:0,u:'جِدًّا = heel: een heel groot huis.'},
- {q:'Herhaling les 2 · maak het vrouwelijk: مُسْلِمٌ',k:['مُسْلِمَةٌ','مُسْلِمٌ'],g:0,ar:1,u:'Met ة wordt het vrouwelijk: مُسْلِمَةٌ.'}],
+ {q:'Herhaling · maak het vrouwelijk: مُسْلِمٌ',k:['مُسْلِمَةٌ','مُسْلِمٌ'],g:0,ar:1,u:'Met ة wordt het vrouwelijk: مُسْلِمَةٌ.'}],
 klaar:'Je weet nu waar het beschrijvende woord staat en hoe het meedoet.',
 init(){
  wissel($('#k1k'),$('#k1w'),$('#k1u'),$('#k1b'),
@@ -1344,7 +1344,7 @@ vragen:[
  {q:'Kies het goede woord: اَلْمَسْجِدُ …',k:['كَبِيرٌ','كَبِيرَةٌ'],g:0,ar:1,u:'مَسْجِدٌ is mannelijk, dus كَبِيرٌ.'},
  {q:'Hoe zeg je “de school is mooi”?',k:['اَلْمَدْرَسَةُ جَمِيلَةٌ','مَدْرَسَةٌ جَمِيلَةٌ'],g:0,ar:1,u:'Het onderwerp heeft ال: اَلْمَدْرَسَةُ. Het tweede woord niet.'},
  {q:'Wat betekent dit?',w:'اَلْمَدْرَسَةُ جَدِيدَةٌ',k:['de school is nieuw','de nieuwe school'],g:0,u:'Met ال, dan zonder ال: de school is nieuw.'},
- {q:'Herhaling les 1 · wat betekent بَيْتٌ?',k:['het huis','een huis'],g:1,u:'Met -un en zonder ال: een huis.'}],
+ {q:'Herhaling · wat betekent بَيْتٌ?',k:['het huis','een huis'],g:1,u:'Met -un en zonder ال: een huis.'}],
 klaar:'Je kunt nu een zin maken zonder werkwoord: اَلْبَيْتُ كَبِيرٌ.'});
 
 NIEUW({id:'zin_sifa',titel:'De zin en het beschrijvende woord',kort:'zin of woordgroep?',
@@ -1403,16 +1403,21 @@ kaarten:[
  p:'Met فِي en عَلَى zeg je waar iets is. Ook hier denk je “is” erbij.',
  r:[['اَلْكِتَابُ عَلَى الْكُرْسِيِّ','al-kitaabu ʿala l-koersiyyi','het boek ligt op de stoel'],['اَلْوَلَدُ فِي الْبَيْتِ','al-waladu fi l-baiti','de jongen is in het huis'],
   ['اَلْقَلَمُ فِي الْغُرْفَةِ','al-qalamu fi l-ghurfati','de pen is in de kamer']]},
+{t:'lijst',lbl:'er is, er was',kop:'Eerst de plaats, dan wie er is',
+ p:'Staat er na de plaats een woord <b>zonder</b> ال? Dan komt de plaats <b>vooraan</b>. Je vertaalt met “er is” of “er was”.',
+ r:[['فِي الْبَيْتِ وَلَدٌ','fi l-baiti waladun','er is een jongen in het huis'],['عَلَى الْكُرْسِيِّ كِتَابٌ','ʿala l-koersiyyi kitaabun','er ligt een boek op de stoel'],
+  ['كَانَ فِي قَرْيَةٍ رَجُلٌ','kaana fie qaryatin radjoelun','er was een man in een dorp']],
+ tip:'💡 De laatste zin staat in Qaṣaṣ 1. كَانَ = was: dat ken je uit de les over كَانَ.'},
 {t:'maak',lbl:'probeer het zelf',kop:'Tik op een woord: waar?',
  items:[['اَلْبَيْتُ','het huis','فِي الْبَيْتِ','in het huis'],['اَلْكِتَابُ','het boek','عَلَى الْكِتَابِ','op het boek'],
   ['اَلْمَسْجِدُ','de moskee','فِي الْمَسْجِدِ','in de moskee'],['اَلْبَابُ','de deur','عَلَى الْبَابِ','op de deur'],
   ['قَرْيَةٌ','een dorp','فِي قَرْيَةٍ','in een dorp'],['اَلْغُرْفَةُ','de kamer','فِي الْغُرْفَةِ','in de kamer']],
- meer:['فِي en عَلَى zijn <b>voorzetsels</b>. Na een voorzetsel staat het woord in de <b>genitief</b> (majroer): -i of -in.',
-  'In Qaṣaṣ 1: <span class="ar">كَانَ فِي قَرْيَةٍ رَجُلٌ</span> = in een dorp was een man.']}],
+ meer:['فِي en عَلَى zijn <b>voorzetsels</b>. Na een voorzetsel staat het woord in de <b>genitief</b> (majroer): -i of -in.']}],
 vb:[['فِي الْبَيْتِ','fi l-baiti','in het huis'],['عَلَى الْكُرْسِيِّ','ʿala l-koersiyyi','op de stoel'],
  ['فِي قَرْيَةٍ','fie qaryatin','in een dorp'],['فِي الْقَرْيَةِ','fi l-qaryati','in het dorp'],
  ['عَلَى الْكِتَابِ','ʿala l-kitaabi','op het boek'],['اَلْكِتَابُ عَلَى الْكُرْسِيِّ','al-kitaabu ʿala l-koersiyyi','het boek ligt op de stoel'],
- ['اَلْوَلَدُ فِي الْمَسْجِدِ','al-waladu fi l-masdjidi','de jongen is in de moskee'],['فِي الْغُرْفَةِ','fi l-ghurfati','in de kamer']],
+ ['اَلْوَلَدُ فِي الْمَسْجِدِ','al-waladu fi l-masdjidi','de jongen is in de moskee'],['فِي الْغُرْفَةِ','fi l-ghurfati','in de kamer'],
+ ['فِي الْبَيْتِ وَلَدٌ','fi l-baiti waladun','er is een jongen in het huis']],
 vragen:[
  {q:'Wat betekent فِي?',k:['op','in'],g:1,u:'فِي = in.'},
  {q:'Wat betekent عَلَى?',k:['op','in'],g:0,u:'عَلَى = op.'},
@@ -1421,8 +1426,10 @@ vragen:[
  {q:'Wat betekent dit?',w:'اَلْكِتَابُ عَلَى الْكُرْسِيِّ',k:['de stoel staat op het boek','het boek ligt op de stoel'],g:1,u:'Eerst het boek, dan waar het is: op de stoel.'},
  {q:'Hoe zeg je “in de moskee”?',k:['فِي الْمَسْجِدِ','عَلَى الْمَسْجِدِ'],g:0,ar:1,u:'In = فِي.'},
  {q:'Hoe zeg je فِي الْبَيْتِ?',k:['fie al-baitu','fi l-baiti'],g:1,u:'De a- van ال valt weg en het woord eindigt op -i: fi l-baiti.'},
- {q:'Herhaling les 4 · wat betekent dit?',w:'اَلْوَلَدُ فِي الْبَيْتِ',k:['de jongen is in het huis','het huis van de jongen'],g:0,u:'Ook hier denk je “is” erbij.'}],
-klaar:'Je weet nu hoe je “in” en “op” zegt, en dat het woord erna -i krijgt.'});
+ {q:'Wat betekent dit?',w:'فِي الْبَيْتِ وَلَدٌ',k:['er is een jongen in het huis','het huis van een jongen'],g:0,u:'Eerst de plaats, dan wie er is: er is een jongen in het huis.'},
+ {q:'Wat betekent dit?',w:'كَانَ فِي قَرْيَةٍ رَجُلٌ',k:['de man was in het dorp','er was een man in een dorp'],g:1,u:'رَجُلٌ zonder ال, de plaats vooraan: er was een man in een dorp.'},
+ {q:'Herhaling · wat betekent dit?',w:'اَلْوَلَدُ فِي الْبَيْتِ',k:['de jongen is in het huis','het huis van de jongen'],g:0,u:'Ook hier denk je “is” erbij.'}],
+klaar:'Je weet nu hoe je “in” en “op” zegt, dat het woord erna -i krijgt, en hoe je “er is” en “er was” herkent.'});
 
 NIEUW({id:'wa_en',titel:'En: وَ',kort:'وَ = en',
 kaarten:[
@@ -3530,8 +3537,9 @@ klaar:'Je herkent nu كَادَ en de werkwoorden voor beginnen.'});
 
 /* ---------- de volgorde: [id, Qaṣaṣ-les, vrij] ----------
    Alle lessen zijn verplicht (v156). Lessen die (nog) niet bestaan, worden overgeslagen. */
+/* v158: in Qaṣaṣ 1–5 hoogstens 3 nieuwe grammaticalessen per leesles; wat niet paste schoof naar een latere leesles */
 const ROUTE=[
- ['al',0],['ta',0],['zin_n',0],['sifa',0.5],['zin_sifa',0.5],['idafa',0.5],['hadha',1],['fi_ala',1],['wa_en',1],['nu',1],['kana',1],['li',2],['bezit',2],['mv_ding',2],['niet_la',2],['anna',2],['kanat',3],['verl1',3],['niet_ma',3],['obj_al',4],['inna',5],['ya',6],['qala',6],['fa',7],['pron',7],['sifa_a',8],['bi',8],['verl2',9],['mv_volg',9],['an',10],['obj',11],['min_ila',11],['hal',12],['alladhi',13],['man_ma',13],['hunaka',14],['rel_obj',15],['mv_mens',15],['v4',16],['passief',17],['namen',17],['dual',18],['amr',18],['nahy',19],['pron_mv',19],['n_weg',20],['sa',20],['qad',21],['hol',21],['v2_5',22],['zwak_eind',23],['mv_jarr',24],['faail',24],['masdar',25],['lam',26],['laysa',26],['ayna',27],['vijf',27],['mudaaf',28],['v3_6',29],['kana_z',30],['atf',30],['sifa_zin',31],['mafool',32],['alladhina',33],['zarf',33],['inna_z',34],['tafdil',35],['illa',36],['v8',37],['maqsur',38],['shart',39],['haal',40],['v10',41],['tawkid',42],['tijd_doel',44],['twee_obj',45],['la_jins',48],['ka',50],['mutlaq',60],['liajlihi',62],['v7',63],['tamyiz',70],['badal',75],['getal',93],['lan',99],['taajjub',110],['hunna',121],['kada',126]];
+ ['al',0],['ta',0],['zin_n',0],['sifa',0.5],['zin_sifa',0.5],['idafa',0.5],['hadha',1],['nu',1],['kana',1],['mv_ding',2],['niet_la',2],['anna',2],['wa_en',3],['fi_ala',3],['li',3],['bezit',4],['verl1',4],['niet_ma',4],['kanat',5],['obj_al',5],['inna',5],['ya',6],['qala',6],['fa',7],['pron',7],['sifa_a',8],['bi',8],['verl2',9],['mv_volg',9],['an',10],['obj',11],['min_ila',11],['hal',12],['alladhi',13],['man_ma',13],['hunaka',14],['rel_obj',15],['mv_mens',15],['v4',16],['passief',17],['namen',17],['dual',18],['amr',18],['nahy',19],['pron_mv',19],['n_weg',20],['sa',20],['qad',21],['hol',21],['v2_5',22],['zwak_eind',23],['mv_jarr',24],['faail',24],['masdar',25],['lam',26],['laysa',26],['ayna',27],['vijf',27],['mudaaf',28],['v3_6',29],['kana_z',30],['atf',30],['sifa_zin',31],['mafool',32],['alladhina',33],['zarf',33],['inna_z',34],['tafdil',35],['illa',36],['v8',37],['maqsur',38],['shart',39],['haal',40],['v10',41],['tawkid',42],['tijd_doel',44],['twee_obj',45],['la_jins',48],['ka',50],['mutlaq',60],['liajlihi',62],['v7',63],['tamyiz',70],['badal',75],['getal',93],['lan',99],['taajjub',110],['hunna',121],['kada',126]];
 {const plek={};ROUTE.forEach(([id,q,v],i)=>plek[id]={i,q,v});
  for(let i=LESSEN.length-1;i>=0;i--){const r=plek[LESSEN[i].id];if(!r){LESSEN.splice(i,1);continue;}
   LESSEN[i].qasas=r.q;LESSEN[i].volg=r.i;if(r.v)LESSEN[i].vrij=1;}

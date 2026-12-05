@@ -1335,6 +1335,9 @@ header #stappen .stap i{font-style:normal;width:24px;height:24px;flex:0 0 24px;b
 header #stappen .stap.klaar i{background:var(--groen);border-color:var(--groen);color:#fff}
 header #stappen .stap[aria-current="true"]{background:color-mix(in srgb,var(--rubric) 10%,var(--card));color:var(--rubric);font-weight:600}
 header #stappen .stap:hover{background:color-mix(in srgb,var(--ink) 5%,var(--card))}
+.stap-extra-lbl{display:block;grid-column:1/-1;margin:4px 0 0;padding:9px 10px 3px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+header #stappen .stap.extra{color:var(--ink-2)}
+header #stappen .stap.extra[aria-current="true"]{color:var(--rubric)}
 
 /* ---- tabbalk ---- */
 .tabbalk{position:fixed;left:0;right:0;bottom:0;z-index:42;display:flex;background:var(--card);border-top:1px solid var(--line);
