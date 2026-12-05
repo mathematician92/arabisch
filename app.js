@@ -581,6 +581,7 @@ async function gaNaar(boek, nr) {
   S.scherm = 'les'; S.laatst = 'les'; S.uitstap = null; GZ = null;
   S.boek = boek; S.les = nr; S.stap = 0; S.zin = 0; S.open = 0; S.klaar = false;
   S.geklikt = new Set(); S.vraag = null; S.antwoord = null;
+  for (const k in GRAM_KEUZE) delete GRAM_KEUZE[k];   /* bij elke les opnieuw de oudste 3 */
   document.getElementById('main').innerHTML =
     '<div class="blad"><div class="leeg">Bezig met laden…</div></div>';
   try { await laadLes(boek, nr); } catch (e) {
@@ -684,16 +685,23 @@ function hoofdstukVan(nr, boek = S.boek) {
 }
 /* 'Les 3' — binnen een hoofdstuk opnieuw geteld, anders gewoon het lesnummer */
 function lesKop() {
-  return 'Les ' + lesInHoofdstuk(S.les);
+  return lesNaam(S.les);
 }
 function hoofdstukLabel(h) {
   /* 'Hoofdstuk 4 · Hūd — الْعَاصِفَةُ' */
   const kop = 'Hoofdstuk ' + (h.nr || '') + (h.profeet ? ' \u00B7 ' + h.profeet : '');
   return h.titel ? kop + ' \u2014 ' + h.titel : kop;
 }
+/* v159: de inleiding van Qaṣaṣ (lessen 0 en 0.5) heet 'Intro' en 'Voorbereiding' */
+const INTRO_NAAM = { 0: 'Intro', 0.5: 'Voorbereiding' };
+const isIntro = (nr, boek = S.boek) => boek === 'qasas' && nr < 1;
+/* 'Les 4', of 'Intro' / 'Voorbereiding'; klein = 'les 4' midden in een zin */
+function lesNaam(nr, boek = S.boek, klein = false) {
+  if (isIntro(nr, boek)) return INTRO_NAAM[nr] || 'Intro';
+  return (klein ? 'les ' : 'Les ') + lesInHoofdstuk(nr, boek);
+}
 function lesInHoofdstuk(nr, boek = S.boek) {
-  /* v155: de inleiding van Qaṣaṣ heeft de lessen 0 en 0.5: 'Les 0A' en 'Les 0B' */
-  if (boek === 'qasas' && nr < 1) return nr === 0 ? '0A' : '0B';
+  if (isIntro(nr, boek)) return INTRO_NAAM[nr] || 'Intro';
   const h = hoofdstukVan(nr, boek);
   return h ? nr - h.van + 1 : nr;
 }
@@ -817,7 +825,7 @@ function tekenKop() {
     o.value = L.nr;
     /* binnen een hoofdstuk telt de app opnieuw vanaf 1 */
     /* ✓ = afgerond */
-    o.textContent = (h ? '\u2003' : '') + (S.afgerond.has(S.boek + '-' + L.nr) ? '\u2713 ' : '') + 'Les ' + lesInHoofdstuk(L.nr) + (d ? '  \u00B7  Dars ' + d : '') +
+    o.textContent = (h ? '\u2003' : '') + (S.afgerond.has(S.boek + '-' + L.nr) ? '\u2713 ' : '') + lesNaam(L.nr) + (d ? '  \u00B7  Dars ' + d : '') +
                     (lesKern(L.titel) ? '  \u2014  ' + lesKern(L.titel) : '');
     if (L.nr === S.les && !(S.scherm === 'boek' && S.hfd)) o.selected = true;
     bak.appendChild(o);
@@ -2651,7 +2659,7 @@ function tekenSchrijven() {
   const L = les(S.les), sl = lesSleutel();
   if (!S.schr || S.schr.sleutel !== sl) S.schr = { sleutel: sl, items: schrMaak(), i: 0, invoer: '', uitslag: [], gecheckt: false, eigen: false };
   const R = S.schr, blad = el('div', 'blad schrijf');
-  blad.appendChild(el('h2', null, 'Schrijven — les ' + lesInHoofdstuk(S.les)));
+  blad.appendChild(el('h2', null, 'Schrijven — ' + lesNaam(S.les, S.boek, true)));
   if (!R.items.length) {
     blad.appendChild(el('p', 'uitleg', 'In deze les zijn geen woorden om te schrijven.'));
     const v = el('button', 'knop', 'Naar de herhaling');
@@ -2806,7 +2814,7 @@ function tekenLuisteren() {
   const L = les(S.les), sl = lesSleutel();
   if (!S.lst || S.lst.sleutel !== sl) S.lst = { sleutel: sl, items: lstMaak(), i: 0, keuze: null, goed: 0, gespeeld: -1 };
   const R = S.lst, blad = el('div', 'blad schrijf');
-  blad.appendChild(el('h2', null, 'Luisteren — les ' + lesInHoofdstuk(S.les)));
+  blad.appendChild(el('h2', null, 'Luisteren — ' + lesNaam(S.les, S.boek, true)));
   const naarSpreken = () => { S.stap = 4; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; teken(); window.scrollTo(0, 0); };
   if (!R.items.length) {
     blad.appendChild(el('p', 'uitleg', 'In deze les is niets om te beluisteren.'));
@@ -2870,7 +2878,7 @@ function tekenZinnen() {
   const h = (S.hints[lesSleutel()] || {});
 
   const blad = el('div', 'blad');
-  blad.appendChild(el('h2', null, 'Spreken — les ' + lesInHoofdstuk(S.les)));
+  blad.appendChild(el('h2', null, 'Spreken — ' + lesNaam(S.les, S.boek, true)));
   blad.appendChild(el('div', 'balk', `<i style="width:${Math.round(100 * (i + 1) / zinnen.length)}%"></i>`));
   blad.appendChild(el('div', 'balk-tekst', `Zin ${i + 1} van ${zinnen.length}`));
 
@@ -5152,7 +5160,7 @@ function hhBron(id) {
   const naam = r && r.id === 'aby' ? 'Bayna yadayk, ' + b.ondertitel.toLowerCase()
     : r && r.id === 'nash' ? 'Nāshiʾīn, ' + b.ondertitel.toLowerCase() : b.ondertitel;
   const h = hoofdstukVan(nr, b.id);
-  return naam + ', ' + (h ? 'H' + h.nr + ' les ' + lesInHoofdstuk(nr, b.id) : 'les ' + lesInHoofdstuk(nr, b.id));
+  return naam + ', ' + (h ? 'H' + h.nr + ' ' + lesNaam(nr, b.id, true) : lesNaam(nr, b.id, true));
 }
 /* foute keuzes: hetzelfde soort woord, eerst uit dezelfde les, dan hetzelfde boek, dan alles */
 function hhAfleiders(id, waarde, n) {
@@ -5500,7 +5508,7 @@ function teken() {
 
   /* ---- stap 2: woordenlijst ---- */
   else if (S.stap === 1) {
-    m.appendChild(tekenLijst('Woorden — les ' + lesInHoofdstuk(S.les), '',
+    m.appendChild(tekenLijst('Woorden — ' + lesNaam(S.les, S.boek, true), '',
       () => naStap(1) === 0 ? volgendeKnop('Naar de tekst', 0) : volgendeKnop('Naar de oefeningen', 2)));
     const md = tekenMoeilijk(); if (md) m.appendChild(md);
   }
@@ -5987,9 +5995,18 @@ function gramVoorLes() {
   if (!heeftGram() || S.boek !== 'qasas') return [];
   /* v155: de lessen van deze les van Qaṣaṣ, en eerdere die nog niet af zijn
      (niet de vrije lessen: die komen alleen bij hun eigen les) */
-  return Gram.LESSEN.filter(x => x.qasas != null &&
+  const alle = Gram.LESSEN.filter(x => x.qasas != null &&
     (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x))));
+  /* v159: hoogstens 3 nog niet afgeronde tegelijk, de oudste eerst; wat al af
+     is van deze les blijft zichtbaar (met ✓). De rest komt bij de volgende
+     leeslessen vanzelf aan de beurt. */
+  const sl = lesSleutel();
+  /* de keuze blijft vast zolang je in deze les bent; anders schuift er na elke
+     afgeronde grammaticales een nieuwe bij */
+  if (!GRAM_KEUZE[sl]) GRAM_KEUZE[sl] = alle.filter(x => !gramAf(x)).slice(0, 3).map(x => x.id);
+  return alle.filter(x => GRAM_KEUZE[sl].includes(x.id) || (gramAf(x) && x.qasas === S.les));
 }
+const GRAM_KEUZE = {};
 const gramAf = x => !!(S.gram[x.id] || {}).o;
 
 /* Waar staat het? Alleen voor de lessen die je in een woord zeker kunt
@@ -6351,7 +6368,7 @@ if (heeftGram()) {
     volgende(i) { openGram(i); },
     eind(knoppen, volg) {
       if (!inUitstap()) return;
-      const nodig = volg && volg.qasas != null && volg.qasas <= S.les && !volg.vrij && !gramAf(volg);
+      const nodig = volg && !gramAf(volg) && gramVoorLes().includes(volg);
       const v = knoppen.querySelector('#volg');
       if (v) { if (nodig) { v.textContent = 'Volgende: grammatica les ' + volg.nr + ' →'; v.className = 'zacht'; } else v.remove(); }
       const t = document.createElement('button');
