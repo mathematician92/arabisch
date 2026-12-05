@@ -1588,6 +1588,15 @@ header .mob-titel.kies:hover,header .mob-titel[aria-expanded="true"]{background:
 body.donker .knop{background:#1F7A6C;border-color:#1F7A6C}
 body.donker .knop.zacht{background:none;border-color:var(--line)}
 
+.lst-opties{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.lst-opties.ar{display:grid;grid-template-columns:1fr 1fr}
+.lst-optie{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);cursor:pointer;text-align:center}
+.lst-opties.ar .lst-optie{font-family:'Scheherazade New',serif;font-size:30px;line-height:1.5;padding:2px 8px}
+.lst-optie.goed{border-color:#3E7D3B;background:#E2F0E0}
+.lst-optie.fout{border-color:#B3261E;background:#F8E1DF}
+body.donker .lst-optie.goed{background:#1E3A22}
+body.donker .lst-optie.fout{background:#3D1F1C}
+.lst-nl{color:var(--ink-2);margin-top:4px}
 /* ===== v156: schrijven ===== */
 .schrijf .sch-kaart{text-align:center}
 .sch-vraag{color:var(--ink-2);font-size:15px;margin-bottom:10px}

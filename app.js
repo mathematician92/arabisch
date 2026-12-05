@@ -50,9 +50,10 @@ const STAPPEN = [
   { t: 'Spreken' },
   { t: 'Herhaling' },
   { t: 'Schrijven' },   /* v156: dictee en gatentekst, na Spreken */
+  { t: 'Luisteren' },   /* v156: zonder tekst luisteren, vóór Spreken */
 ];
 const heeftExtra = () => { const L = les(S.les); return !!(L && L.oefen && L.oefen.length); };
-const volgorde = () => heeftExtra() ? [0, 1, 2, 4, 6, 5, 3] : [0, 1, 2, 4, 6, 5];
+const volgorde = () => heeftExtra() ? [0, 1, 2, 7, 4, 6, 5, 3] : [0, 1, 2, 7, 4, 6, 5];
 
 /* Voor- en achtervoegsels: die plak je aan een woord vast, ze zijn zelf geen
    woord om te markeren of te overhoren. */
@@ -132,8 +133,8 @@ function pak() {
   return {
     gekend: [...S.gekend], afgerond: [...S.afgerond], oefen: S.oefen, hints: S.hints,
     moeilijk: [...S.moeilijk], gelezen: [...S.gelezen], score: S.score,
-    /* stap 6 (Schrijven) bewaren als Spreken: oudere versies kennen stap 6 niet */
-    boek: S.boek, les: S.les, stap: S.stap === 6 ? 4 : S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
+    /* stap 6/7 (Schrijven, Luisteren) bewaren als Spreken: oudere versies kennen ze niet */
+    boek: S.boek, les: S.les, stap: S.stap >= 6 ? 4 : S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
     gewist: S.gewist || 0,      /* moment van 'Alles wissen' */
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
@@ -2594,7 +2595,7 @@ async function schrSpeel(item, z) {
       }
     } catch (e) { /* dan de voorleesstem */ }
   }
-  const tekst = item.soort === 'gat' ? Stem.zinTekst(z) : item.tekst;
+  const tekst = (item.soort === 'gat' || item.heel) ? Stem.zinTekst(z) : item.tekst;
   Stem.zeg(tekst, null);
 }
 /* letter voor letter vergelijken (zonder klinkertekens): wat klopt, wat niet */
@@ -2716,6 +2717,109 @@ function tekenSchrijven() {
   } else {
     const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
     n.onclick = () => { R.i++; R.invoer = ''; R.gecheckt = false; teken(); window.scrollTo(0, 0); };
+    a.appendChild(n);
+  }
+  blad.appendChild(a);
+  return blad;
+}
+
+/* ---------------- luisteren (v156) ----------------
+   Je luistert zonder de tekst te zien. Twee soorten vragen:
+   - "Wat hoor je?": een zinsdeel uit de les; kies de vertaling uit 3.
+   - "Welk woord hoor je?": een woord; kies uit 4 woorden die erop lijken
+     (een letter die je makkelijk verwart: ق/ك, ح/ه, س/ص, ت/ط …).
+   Tot les 40 vooral woorden, daarna vooral zinnen. */
+const LST_VERWAR = { 'ق': 'ك', 'ك': 'ق', 'ح': 'ه', 'ه': 'ح', 'خ': 'ح', 'س': 'ص', 'ص': 'س', 'ت': 'ط', 'ط': 'ت', 'د': 'ض', 'ض': 'د', 'ذ': 'ز', 'ز': 'ذ', 'ظ': 'ذ', 'ث': 'س', 'ع': 'أ', 'أ': 'ع', 'غ': 'خ' };
+function lstVarianten(w) {
+  /* het woord met telkens één verwarbare letter vervangen */
+  const uit = new Set(), tekens = [...w];
+  tekens.forEach((c, i) => {
+    let n = LST_VERWAR[c]; if (!n) return;
+    /* ع wordt alleen أ vooraan in het woord (anders klopt de schrijfwijze niet) */
+    if (c === 'ع' && tekens.slice(0, i).some(x => /[\u0621-\u064A]/.test(x) && !'والفبك'.includes(x))) return;
+    const v = tekens.slice(); v[i] = n; uit.add(v.join(''));
+  });
+  return [...uit];
+}
+function lstMaak() {
+  const L = les(S.les), nr = S.les, zinnen = [], woorden = [], gehad = new Set();
+  L.zinnen.forEach((z, zi) => {
+    const n = z.woorden.length;
+    if (z.nl && n >= 2 && !z.klein) zinnen.push({ soort: 'zin', zi, van: 0, tot: n - 1, tekst: Stem.zinTekst(z), nl: z.nl, heel: true });
+    z.woorden.forEach((w, wi) => {
+      const k = SCHR_KAAL(w.w);
+      if (!schrInhoud(w) || k.length < 3 || gehad.has(k)) return;
+      const vars = lstVarianten(w.w);
+      if (!vars.length) return;
+      gehad.add(k);
+      woorden.push({ soort: 'woord', zi, van: wi, tot: wi, tekst: w.w, vars });
+    });
+  });
+  /* vertalingen om uit te kiezen: andere zinsdelen uit dezelfde les */
+  const nls = [...new Set(zinnen.map(x => x.nl))];
+  const zq = zinnen.filter(x => nls.length >= 3).map(x => ({ ...x, opties: meng([x.nl, ...meng(nls.filter(n => n !== x.nl)).slice(0, 2)]), goed: x.nl }));
+  /* te weinig lijkende woorden: aanvullen met andere woorden uit de les van ongeveer dezelfde lengte */
+  const wq = woorden.map(x => {
+    const extra = meng(woorden.filter(y => y !== x && Math.abs(SCHR_KAAL(y.tekst).length - SCHR_KAAL(x.tekst).length) <= 1).map(y => y.tekst));
+    const rest = [...meng(x.vars).slice(0, 3), ...extra].filter((v, i, a) => a.indexOf(v) === i && v !== x.tekst).slice(0, 3);
+    return { ...x, opties: meng([x.tekst, ...rest]), goed: x.tekst };
+  });
+  const nW = nr < 40 ? 5 : 3, nZ = 8 - Math.min(nW, wq.length);
+  return meng([...meng(wq).slice(0, nW), ...meng(zq).slice(0, nZ)]);
+}
+function tekenLuisteren() {
+  const L = les(S.les), sl = lesSleutel();
+  if (!S.lst || S.lst.sleutel !== sl) S.lst = { sleutel: sl, items: lstMaak(), i: 0, keuze: null, goed: 0, gespeeld: -1 };
+  const R = S.lst, blad = el('div', 'blad schrijf');
+  blad.appendChild(el('h2', null, 'Luisteren — les ' + lesInHoofdstuk(S.les)));
+  const naarSpreken = () => { S.stap = 4; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; teken(); window.scrollTo(0, 0); };
+  if (!R.items.length) {
+    blad.appendChild(el('p', 'uitleg', 'In deze les is niets om te beluisteren.'));
+    const v = el('button', 'knop', 'Naar spreken'); v.onclick = naarSpreken; blad.appendChild(v);
+    return blad;
+  }
+  if (R.i >= R.items.length) {
+    blad.appendChild(el('div', 'sch-score', `<b>${R.goed}</b> van ${R.items.length} goed`));
+    const a = el('div', 'acties');
+    const n = el('button', 'knop', 'Klaar — naar spreken'); n.onclick = naarSpreken;
+    const o = el('button', 'knop zacht', 'Nog een keer'); o.onclick = () => { S.lst = null; teken(); window.scrollTo(0, 0); };
+    a.appendChild(n); a.appendChild(o); blad.appendChild(a);
+    return blad;
+  }
+  const item = R.items[R.i], z = L.zinnen[item.zi];
+  blad.appendChild(el('div', 'balk', `<i style="width:${Math.round(100 * R.i / R.items.length)}%"></i>`));
+  blad.appendChild(el('div', 'balk-tekst', `${R.i + 1} van ${R.items.length}`));
+  const kaart = el('div', 'zinkaart sch-kaart');
+  kaart.appendChild(el('div', 'sch-vraag', item.soort === 'zin' ? 'Wat hoor je? Kies de vertaling' : 'Welk woord hoor je?'));
+  const sp = el('button', 'sch-speel', '&#9654; Luister');
+  sp.onclick = () => schrSpeel(item, z);
+  kaart.appendChild(sp);
+  /* één keer vanzelf afspelen als de vraag verschijnt */
+  if (R.gespeeld !== R.i) { R.gespeeld = R.i; setTimeout(() => schrSpeel(item, z), 250); }
+  const opt = el('div', 'lst-opties' + (item.soort === 'woord' ? ' ar' : ''));
+  item.opties.forEach(o => {
+    const b = el('button', 'lst-optie', esc(o));
+    if (R.keuze != null) {
+      if (o === item.goed) b.classList.add('goed');
+      else if (o === R.keuze) b.classList.add('fout');
+      b.disabled = true;
+    }
+    b.onclick = () => { R.keuze = o; if (o === item.goed) R.goed++; actief(); teken(); };
+    opt.appendChild(b);
+  });
+  kaart.appendChild(opt);
+  if (R.keuze != null) {
+    const t = el('div', 'sch-antwoord');
+    t.appendChild(el('div', 'sch-oordeel', R.keuze === item.goed ? 'Goed!' : 'Nog niet goed.'));
+    t.appendChild(el('div', 'ar sch-vocaal', esc(item.soort === 'zin' ? Stem.zinTekst(z) : item.tekst)));
+    if (item.soort === 'zin') t.appendChild(el('div', 'lst-nl', esc(item.nl)));
+    kaart.appendChild(t);
+  }
+  blad.appendChild(kaart);
+  const a = el('div', 'acties');
+  if (R.keuze != null) {
+    const n = el('button', 'knop', R.i + 1 < R.items.length ? 'Volgende' : 'Uitslag');
+    n.onclick = () => { R.i++; R.keuze = null; teken(); window.scrollTo(0, 0); };
     a.appendChild(n);
   }
   blad.appendChild(a);
@@ -3019,8 +3123,8 @@ function eindeKnoppen(huidig, opruimen) {
     n.onclick = () => { if (opruimen) opruimen(); S.ovModus = vg[0]; teken(); window.scrollTo(0, 0); };
     a.appendChild(n);
   }
-  const d = el('button', 'knop' + (vg ? ' zacht' : ''), 'Naar spreken');
-  d.onclick = () => { if (opruimen) opruimen(); S.stap = 4; teken(); window.scrollTo(0, 0); };
+  const d = el('button', 'knop' + (vg ? ' zacht' : ''), 'Naar luisteren');
+  d.onclick = () => { if (opruimen) opruimen(); S.stap = 7; S.lst = null; teken(); window.scrollTo(0, 0); };
   a.appendChild(d);
   return a;
 }
@@ -5414,6 +5518,11 @@ function teken() {
   /* ---- stap 5: zinnen zeggen ---- */
   else if (S.stap === 4) {
     m.appendChild(tekenZinnen());
+  }
+
+  /* ---- luisteren (v156) ---- */
+  else if (S.stap === 7) {
+    m.appendChild(tekenLuisteren());
   }
 
   /* ---- schrijven (v156) ---- */
