@@ -2712,9 +2712,19 @@ function tekenSchrijven() {
   const vraag = item.soort === 'gat' ? 'Luister en vul het ontbrekende woord in'
     : item.soort === 'woord' ? 'Luister en schrijf het woord' : item.soort === 'groep' ? 'Luister en schrijf de woorden' : 'Luister en schrijf de zin';
   kaart.appendChild(el('div', 'sch-vraag', vraag));
-  const sp = el('button', 'sch-speel', '&#9654; Luister');
-  sp.onclick = () => schrSpeel(item, z);
+  /* v165: dezelfde afspeelknop en snelheid als bij Luisteren (één gedeelde keuze) */
+  const snel = lstSnel();
+  const sp = el('button', 'lst-play', '&#9654;'); sp.setAttribute('aria-label', 'Luister');
+  sp.onclick = () => schrSpeel(item, z, snel);
   kaart.appendChild(sp);
+  const seg = el('div', 'lst-snel');
+  for (const [w, t] of LST_SNEL) {
+    const b = el('button', w === snel ? 'a' : '', t);
+    b.setAttribute('aria-pressed', String(w === snel));
+    b.onclick = () => { try { localStorage.setItem('qiraa.lstsnel', String(w)); } catch (e) {} schrSpeel(item, z, w); teken(); };
+    seg.appendChild(b);
+  }
+  kaart.appendChild(seg);
   if (item.soort === 'gat') {
     const g = el('div', 'sch-gat ar');
     z.woorden.forEach((w, wi) => {
@@ -2834,11 +2844,12 @@ function lstMaak() {
   void wq;
   return meng(zq).slice(0, 10);
 }
-const LST_SNEL = [[1, 'Normaal'], [0.75, 'Langzaam'], [0.55, 'Heel langzaam']];
+const LST_SNEL = [[1, 'Normaal'], [0.7, 'Langzaam'], [0.5, 'Heel langzaam']];
 function lstSnel() {
   let w = 1;
   try { w = Number(localStorage.getItem('qiraa.lstsnel')) || 1; } catch (e) {}
-  return LST_SNEL.some(x => x[0] === w) ? w : 1;
+  // dichtstbijzijnde stand (een oude keuze als 0,75 wordt dan 0,7)
+  return LST_SNEL.reduce((a, x) => Math.abs(x[0] - w) < Math.abs(a - w) ? x[0] : a, 1);
 }
 function tekenLuisteren() {
   const L = les(S.les), sl = lesSleutel();
