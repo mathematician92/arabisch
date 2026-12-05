@@ -3163,6 +3163,7 @@ function vasteKnop(n) {
   return d;
 }
 function naarVraag() {
+  if (inRoute()) { window.scrollTo(0, 0); return; }
   const k = opTelefoon() && document.querySelector('#main .vraagkaart');
   if (!k) { window.scrollTo(0, 0); return; }
   window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + window.scrollY - kopHoogte() - 8));
@@ -3363,11 +3364,9 @@ function bkMaak() {
   }
   voeg('begrip', begrip);
 
-  /* 8. luister en kies */
-  if (luisterKan() && new Set(metNl.map(zi => L.zinnen[zi].nl)).size >= 3)
-    voeg('luister', meng(metNl.filter(zi => L.zinnen[zi].woorden.length <= 14)).slice(0, 5).map(zi => ({ zi })));
+  /* v162: 'Luister en kies' is weg: de stop Luisteren in de route doet hetzelfde (en ook woorden) */
 
-  /* 9. vragen over het verhaal (alleen als ze voor deze les geschreven zijn) */
+  /* 8. vragen over het verhaal (alleen als ze voor deze les geschreven zijn) */
   if (L.vragen && L.vragen.length) voeg('verhaal', L.vragen.map((v, i) => ({ i })));
 
   return { sleutel: bkSleutel(), woorden, allesBekend, oef, nu: -1, st: null, melding: null, luister: luisterKan() };
@@ -3493,16 +3492,18 @@ function bkUitleg(o, v, juist) {
     let h = kop + `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
     if (o.soort === 'ww') {
       const regels = [['الماضي', e.madi || e.lemma], ['المضارع', e.mudari], ['الأمر', e.amr], ['المصدر', e.masdar], ['اسم الفاعل', e.faail], ['اسم المفعول', e.mafool]].filter(r => r[1]);
+      if (inRoute()) return kop + '<div class="bk-vormen">' + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + '</div>';
       return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('');
     }
-    if (e.root) h += ` <span class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></span>`;
+    if (e.root && !inRoute()) h += ` <span class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></span>`;
     if (o.soort === 'ovh') {
       const k = zinMet(v.id);
       if (k) h += `<div class="voorbeeld"><div class="ar">${zinHtml(k, false)}</div>` + (k.z.nl ? `<div class="voorbeeld-nl">${esc(k.z.nl)}</div>` : '') + '</div>';
     }
     return h;
   }
-  if (v.zinAr) return kop + (v.audio ? `<div class="voorbeeld"><div class="ar">${esc(v.zinAr)}</div></div>` : '') + `<div class="voorbeeld-nl">${esc(v.goed)}</div>`;
+  /* in de route staat de goede vertaling al groen bij de keuzes */
+  if (v.zinAr) return kop + (v.audio ? `<div class="voorbeeld"><div class="ar">${esc(v.zinAr)}</div></div>` : '') + (inRoute() ? '' : `<div class="voorbeeld-nl">${esc(v.goed)}</div>`);
   if (v.verhaal) return kop + (v.zinNr != null ? `<span class="klein">Het staat in zin ${v.zinNr + 1}.</span>` : '');
   return kop;
 }
@@ -3674,11 +3675,14 @@ function tekenOefening() {
     RT.kop = { t: 'Oefenen · ' + BK_OEF[o.soort].naam, sub: `Oefening ${N.nr[B.nu]} van ${N.n}`, n: N.n, nu: N.nr[B.nu] - 1,
                af: j => B.oef.every((x, i) => N.nr[i] !== j + 1 || bkStand(x) === 2) };
   } else blad.appendChild(bkStrook(B));
-  const tr = el('div', 'bk-titel');
-  tr.appendChild(el('b', null, `${N.nr[B.nu]}. ${esc(bkNaam(o))}`));
-  tr.appendChild(el('span', null, `oefening ${N.nr[B.nu]} van ${N.n}`));
-  blad.appendChild(tr);
-  blad.appendChild(el('p', 'bk-opdr', esc(BK_OEF[o.soort].opdr)));
+  if (inRoute()) blad.classList.add('bk-rt');
+  else {
+    const tr = el('div', 'bk-titel');
+    tr.appendChild(el('b', null, `${N.nr[B.nu]}. ${esc(bkNaam(o))}`));
+    tr.appendChild(el('span', null, `oefening ${N.nr[B.nu]} van ${N.n}`));
+    blad.appendChild(tr);
+    blad.appendChild(el('p', 'bk-opdr', esc(BK_OEF[o.soort].opdr)));
+  }
   /* hoeveel foute vragen nog terugkomen (de huidige telt mee als die net fout ging) */
   const wacht = st.rij.slice(1).filter(k => st.uitslag[k] === 'mis').length + (st.keer === 'mis' ? 1 : 0);
   const nr = Math.min(st.klaar + 1, st.tot);
@@ -3738,10 +3742,11 @@ function bkKeuzeKaart(blad, o, v) {
   v.opties.forEach((x, i) => {
     const b = el('button', 'optie' + (v.optAr ? ' ar' : ''));
     b.textContent = st.nl && v.optNl ? v.optNl[v.opties.indexOf(x)] || x : x;
-    if (klaar) { if (x === v.goed) b.classList.add('goed'); else if (x === st.antwoord) b.classList.add('mis'); b.disabled = true; }
+    if (klaar) { if (x === v.goed) b.classList.add('goed'); else if (x === st.antwoord) b.classList.add('mis'); else if (inRoute()) b.classList.add('rt-weg'); b.disabled = true; }
     b.onclick = () => bkAntwoord(x === v.goed, x);
     opts.appendChild(b);
   });
+  if (klaar && inRoute() && !opts.querySelector('.optie.mis')) opts.classList.add('een');
   kaart.appendChild(opts);
   if (!klaar) {
     const wn = el('button', 'weet-niet', 'Weet ik niet');

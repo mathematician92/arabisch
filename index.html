@@ -1696,6 +1696,41 @@ body.rt-aan .melding{bottom:150px}
 @media(prefers-reduced-motion:reduce){.rt-kameel.loopt{transition:none}}
 .bk-lijst li.rt-vast{cursor:default}
 body.rt-aan:not(.rt-in) header .mob-lees,body.rt-aan:not(.rt-in) header .mob-zicht{display:none!important}
+/* v160: oefenen in de route — compact, zodat vraag en antwoord samen op het scherm passen */
+body.rt-in .blad.bk-rt{padding-top:12px;padding-bottom:12px}
+body.rt-in .bk-rt .bk-tel{margin-bottom:8px}
+body.rt-in .bk-rt .vraagkaart{padding:12px 14px}
+body.rt-in .bk-rt .vraag-kop{margin-bottom:6px}
+body.rt-in .bk-rt .vraag-tekst{margin-bottom:10px}
+body.rt-in .bk-rt .vraag-tekst.ar{font-size:38px;line-height:1.5}
+body.rt-in .bk-rt .vraag-zin{line-height:1.8}
+body.rt-in .bk-rt .vraag-zin-nl{margin-bottom:8px}
+body.rt-in .bk-rt .optie.rt-weg{display:none}
+body.rt-in .bk-rt .opties.een{grid-template-columns:1fr}
+body.rt-in .bk-rt .uitleg{margin-top:10px;padding-top:8px}
+body.rt-in .bk-rt .voorbeeld{margin-top:6px;padding-top:6px}
+body.rt-in .bk-rt .voorbeeld .ar{font-size:20px;line-height:1.7}
+body.rt-in .bk-rt .bk-vormen{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:4px}
+body.rt-in .bk-rt .bk-vormen .ar{font-size:20px}
+body.rt-in .bk-rt .bk-speel{margin:4px 0 8px}
+@media (max-height:740px){
+  .rt-onder{padding-top:7px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .rt-groot{min-height:46px;padding:7px 12px}
+  .rt-sec{margin-top:6px}.rt-sec button{min-height:38px}
+  body.rt-aan main{padding-bottom:130px}
+  body.rt-in .blad.bk-rt{padding:8px 10px}
+  body.rt-in .bk-rt .bk-balk{margin:0}
+  body.rt-in .bk-rt .bk-tel{margin-bottom:6px;font-size:12px}
+  body.rt-in .bk-rt .vraagkaart{padding:10px 12px}
+  body.rt-in .bk-rt .vraag-tekst.ar{font-size:32px;line-height:1.4;margin-bottom:6px}
+  body.rt-in .bk-rt .vraag-tekst{margin-bottom:8px}
+  body.rt-in .bk-rt .optie{min-height:42px;padding:9px 12px}
+  body.rt-in .bk-rt .uitleg{font-size:13px}
+  body.rt-in .bk-rt .voorbeeld .ar{font-size:18px;line-height:1.6}
+  body.rt-in .bk-rt .voorbeeld-nl{font-size:12px}
+  body.rt-in .bk-rt .vraag-zin{font-size:22px;line-height:1.7}
+  body.rt-in .bk-rt .bk-zoekzin{line-height:1.8}
+}
 </style>
 </head>
 <body>
