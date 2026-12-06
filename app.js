@@ -1708,9 +1708,15 @@ function maakPrent(blad, scenes, klaar) {
   slot.appendChild(si);
   const st = el('div', 'prent-slot-titel'); st.textContent = titel ? titel.textContent : '';
   slot.appendChild(st);
-  slot.appendChild(el('p', '', 'Je hebt het verhaal gelezen.<br>' + (naStap(0) === 1 ? 'Nu de woorden van deze les.' : 'Nu het oefenboekje.')));
+  /* v178: de knop noemt de stap die echt na het lezen komt (bij 'woorden eerst' is dat Oefenen) */
+  let naNaam = naStap(0) === 1 ? 'de woordenlijst' : 'Oefenen';
+  if (inRoute()) {
+    const st = rtStops(), i = st.findIndex(x => x.id === 's:0');
+    naNaam = st[i + 1] ? st[i + 1].naam : '';
+  }
+  slot.appendChild(el('p', '', 'Je hebt het verhaal gelezen.' + (naNaam ? '<br>Nu: ' + esc(naNaam) + '.' : '')));
   slot.appendChild(el('div', 'prent-slot-tel', esc(klaar.tel)));
-  const verder = el('button', 'knop', 'Naar de woordenlijst →');
+  const verder = el('button', 'knop', naNaam ? 'Naar ' + esc(naNaam) + ' →' : 'Les afronden →');
   verder.onclick = () => { document.body.classList.remove('prent-vol'); zoomKnop(); klaar.verder(); };
   slot.appendChild(verder);
   if (klaar.wis) { const w = el('button', 'prent-wis', 'Aangetikte woorden wissen'); w.onclick = klaar.wis; slot.appendChild(w); }
@@ -2638,10 +2644,22 @@ async function schrSpeel(item, z, snel) {
       const T = Opname.tijden[k] || {}, a = T[item.zi + '.' + item.van], b = T[item.zi + '.' + item.tot];
       if (a && b) {
         const au = new Audio('data/audio/' + k + '.mp3'); schrAudio = au;
-        au.playbackRate = (Opname.tempo || 1) * (snel || 1);
-        const begin = Math.max(0, a[0] - 0.05), eind = b[1] + 0.08;
-        au.addEventListener('loadedmetadata', () => { au.currentTime = begin; au.play().catch(() => {}); }, { once: true });
-        au.addEventListener('timeupdate', () => { if (au.currentTime >= eind) au.pause(); });
+        /* v178: de snelheid pas zetten ná het laden (load() zet hem terug op 1),
+           iets ruimer knippen, en precies stoppen (timeupdate komt maar 4x per seconde) */
+        const tempo = (Opname.tempo || 1) * (snel || 1);
+        const begin = Math.max(0, a[0] - 0.12), eind = b[1] + 0.18;
+        au.preservesPitch = true;
+        au.addEventListener('loadedmetadata', () => {
+          au.defaultPlaybackRate = tempo; au.playbackRate = tempo;
+          au.currentTime = begin;
+          au.play().then(() => { au.playbackRate = tempo; }).catch(() => {});
+          const kijk = () => {
+            if (schrAudio !== au || au.paused) return;
+            if (au.currentTime >= eind) { au.pause(); return; }
+            requestAnimationFrame(kijk);
+          };
+          requestAnimationFrame(kijk);
+        }, { once: true });
         au.load();
         return;
       }
