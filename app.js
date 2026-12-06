@@ -6577,6 +6577,16 @@ const RT_QASAS = [[16, 'ibrahim'], [41, 'yusuf'], [63, 'nuh'], [75, 'hud'], [87,
   [162, 'sulayman'], [165, 'ayyub'], [169, 'yunus'], [999, 'maryam']];
 const RT_AANWEZIG = new Set(['qasas-yusuf', 'qasas-nuh', 'qasas-hud', 'qasas-salih', 'qasas-musa', 'qasas-shuayb',
   'qasas-sulayman', 'qasas-ayyub', 'qasas-yunus', 'qasas-maryam', 'qirat', 'bayna', 'nashieen', 'arbain', 'qudsi']);
+/* v170: foto's met een eigen looppad (van bovenaf). Het midden van het pad als [hoogte, breedte]
+   in delen van het plaatje; de stops volgen dan dat pad en de app tekent zelf geen weg. */
+const RT_PAD = {
+  qirat: { w: 1024, h: 1536, pad: [[0, .61], [.13, .61], [.26, .50], [.33, .45], [.46, .41], [.59, .45], [.65, .53], [.72, .56], [.85, .55], [1, .52]] },
+  bayna: { w: 1024, h: 1536, pad: [[0, .58], [.13, .60], [.26, .51], [.39, .40], [.52, .41], [.65, .49], [.78, .54], [.91, .51], [1, .46]] },
+  nashieen: { w: 1024, h: 1536, pad: [[0, .58], [.13, .62], [.26, .51], [.39, .40], [.52, .41], [.65, .51], [.78, .54], [.91, .49], [1, .40]] },
+  arbain: { w: 1024, h: 1536, pad: [[0, .57], [.13, .63], [.26, .53], [.39, .41], [.52, .43], [.65, .53], [.78, .55], [.91, .48], [1, .40]] },
+  qudsi: { w: 1024, h: 1536, pad: [[0, .63], [.13, .61], [.26, .51], [.39, .38], [.52, .41], [.65, .51], [.78, .53], [.91, .47], [1, .38]] },
+};
+function rtPadNaam() { const u = rtAchter().match(/route-(.+)\.webp$/); return u && RT_PAD[u[1]] ? u[1] : null; }
 function rtAchter() {
   let naam = '';
   if (S.boek === 'qasas') naam = 'qasas-' + RT_QASAS.find(([t]) => +S.les <= t)[1];
@@ -6597,14 +6607,32 @@ function tekenKaart() {
   const pts = stops.map((_, i) => [Math.round(W * X[i % X.length]) + 6, y0 + i * dy]);
   const fy = y0 + n * dy + 14;
   const H = fy + 40;
-  const alle = [[pts[0][0], pts[0][1] - 60], ...pts, [Math.round(W / 2), fy]];
+  /* een foto met een eigen pad: het plaatje schuift mee met de kaart en de stops liggen op het pad */
+  const padNaam = rtPadNaam(), PF = padNaam && RT_PAD[padNaam];
+  let Wb = 0, sch = 1, ox = 0;
+  if (PF) {
+    Wb = Math.min(window.innerWidth || W, 560);
+    sch = Math.max(Wb / PF.w, (H + 20) / PF.h);
+    ox = (Wb - PF.w * sch) / 2;
+    const xOp = y => {
+      const f = Math.min(1, Math.max(0, y / (PF.h * sch)));
+      const P = PF.pad; let j = 1; while (j < P.length - 1 && P[j][0] < f) j++;
+      const [a, xa] = P[j - 1], [b, xb] = P[j], t = b > a ? (f - a) / (b - a) : 0;
+      return Math.round(ox + (xa + (xb - xa) * t) * PF.w * sch - (Wb - W) / 2);
+    };
+    pts.forEach(pt => { pt[0] = xOp(pt[1]); });
+    pts.fyX = xOp(fy);
+  }
+  const alle = [[pts[0][0], pts[0][1] - 60], ...pts, [PF ? pts.fyX : Math.round(W / 2), fy]];
   let d = `M${alle[0][0]} ${alle[0][1]}`;
   for (let i = 1; i < alle.length; i++) {
     const [a, b] = alle[i - 1], [c, e] = alle[i], my = (b + e) / 2;
     d += ` C ${a} ${my}, ${c} ${my}, ${c} ${e}`;
   }
   const w = el('div', 'rt-kaart-wrap');
-  const ach = el('div', 'rt-achter'); ach.style.backgroundImage = `url('${rtAchter()}')`;
+  const ach = el('div', 'rt-achter' + (PF ? ' pad' : '')); ach.style.backgroundImage = `url('${rtAchter()}')`;
+  if (PF) { ach.style.width = Wb + 'px'; ach.style.height = (H + 20) + 'px'; }
+  w.classList.toggle('foto-pad', !!PF);
   w.appendChild(ach);
   const k = el('div', 'rt-kaart');
   k.style.width = W + 'px'; k.style.height = H + 'px';
@@ -6617,7 +6645,10 @@ function tekenKaart() {
     const kl = af ? 'af' : isNu ? 'nu' : 'dicht';
     const b = el('button', 'rt-stop ' + kl);
     b.style.left = x + 'px'; b.style.top = y + 'px';
-    b.style.setProperty('--mx', (W - x - 36) + 'px');
+    /* rechts van het midden: de naam links van de stip, zodat hij niet buiten beeld valt */
+    const links = x > W * .56;
+    if (links) b.classList.add('links');
+    b.style.setProperty('--mx', (links ? x - 30 : W - x - 36) + 'px');
     const sub = st.sub ? `<small>${arSpan(esc(st.sub))}</small>` : '';
     b.innerHTML = (isNu ? '<span class="rt-plat" aria-hidden="true"></span>' : `<span class="rt-bol" aria-hidden="true">${af ? VINK : ''}</span>`) +
       `<span class="rt-pil"><span class="rt-pnaam"><span class="nr">${i + 1}.</span> ${esc(st.naam)}</span>${sub}</span>`;
@@ -6626,11 +6657,11 @@ function tekenKaart() {
     k.appendChild(b);
   });
   const fin = el('div', 'rt-finish' + (nu < 0 ? ' nu' : ''), nu < 0 ? '<span class="rt-plat" aria-hidden="true"></span><b>Les klaar</b>' : '<b>Les klaar</b>');
-  fin.style.left = (W / 2) + 'px'; fin.style.top = fy + 'px';
+  fin.style.left = (PF ? pts.fyX : W / 2) + 'px'; fin.style.top = fy + 'px';
   k.appendChild(fin);
   /* de kameel staat óp de stop waar je bent (of op de finish); komt hij net van een stop, dan loopt hij */
   const doel = nu < 0 ? n : nu;
-  const plek = j => j >= n ? [W / 2, fy] : pts[j];
+  const plek = j => j >= n ? [PF ? pts.fyX : W / 2, fy] : pts[j];
   const kam = el('img', 'rt-kameel'); kam.src = 'icons/kameel.webp'; kam.alt = '';
   const zet = j => { const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px'; };
   const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van <= n ? RT.van : null;

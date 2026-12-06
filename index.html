@@ -1683,6 +1683,8 @@ body.rt-aan .melding{bottom:150px}
   background:#f1d39c center top/cover no-repeat}
 body.rt-aan:not(.rt-in){background:#f1d39c}
 @media(min-width:600px){body.rt-aan:not(.rt-in){background:var(--paper)}}
+.rt-achter.pad{position:absolute;top:0;bottom:auto;transform:translateX(-50%);background-position:center top;background-size:cover}
+.foto-pad .rt-pad{display:none}
 .rt-kaart{position:relative;font-family:'IBM Plex Sans',system-ui,sans-serif}
 .rt-voortgang{position:absolute;left:0;right:0;top:12px;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;
   background:rgba(255,248,235,.93);color:#5b3d17;font-size:13.5px;box-shadow:0 2px 8px rgba(120,80,20,.15);white-space:nowrap;z-index:4}
@@ -1710,7 +1712,12 @@ body.rt-aan:not(.rt-in){background:#f1d39c}
 .rt-stop.dicht .rt-pil{background:rgba(255,246,228,.95);color:#5b3d17;box-shadow:0 2px 5px rgba(120,80,20,.18)}
 .rt-stop.nu .rt-pil{margin-left:40px;background:linear-gradient(#14897c,#0B5D52);color:#fff;font-size:19px;padding:10px 22px;
   border:2px solid #ffe27a;box-shadow:0 0 18px 4px rgba(255,214,90,.75)}
-.rt-stop.nu{--mx:260px}
+.rt-stop.nu:not(.links){--mx:260px}
+.rt-stop.links{transform:translate(-100%,-50%);flex-direction:row-reverse}
+.rt-stop.links .rt-bol{margin-left:0;margin-right:-17px}
+.rt-stop.links .rt-pil{margin-left:0;margin-right:-12px;padding:7px 20px 7px 16px}
+.rt-stop.links.nu .rt-pil{margin-right:40px;padding:10px 22px}
+.rt-stop.links .rt-plat{left:auto;right:-38px}
 /* het plateau onder de kameel */
 .rt-plat{position:absolute;left:-38px;top:50%;margin-top:-6px;width:76px;height:26px;border-radius:50%;
   background:radial-gradient(#fff6c8 0 35%,#ffd75a 60%,#0E7C72 61% 72%,rgba(255,214,90,0) 74%);box-shadow:0 0 18px 6px rgba(255,214,90,.7)}
