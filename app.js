@@ -5568,6 +5568,7 @@ function teken() {
   if (S.scherm === 'vandaag') { m.appendChild(tekenVandaag()); return; }
   if (S.scherm === 'boeken') { m.appendChild(tekenBoeken()); return; }
   if (S.scherm === 'instel') { m.appendChild(tekenInstel()); return; }
+  if (S.scherm === 'tekst') { m.appendChild(tekenEigenTekst()); return; }
   if (S.scherm === 'gram') { if (inUitstap()) m.appendChild(uitstapBalk()); m.appendChild(tekenGram()); return; }
 
   const L = les(S.les);
@@ -5751,12 +5752,12 @@ const OOG = SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><ci
 const LUID = SVG('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/>');
 const TABS = [
   ['vandaag', 'Vandaag', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
-  ['les', 'Les', '<path d="M3 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>'],
   ['boeken', 'Boeken', '<rect x="4" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><path d="M16.5 4.5l3.5 1-4 15.5-3.3-.9"/>'],
   ['woorden', 'Woorden', '<path d="M4 6h16M4 12h16M4 18h10"/>'],
+  ['tekst', 'Tekst', '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>'],
   ['instel', 'Instellingen', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
 ];
-const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
+const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', tekst: 'Eigen tekst', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
 const tabVan = sc => sc === 'les' || sc === 'gram' ? 'les' : sc === 'lijst' ? 'woorden' : sc === 'herhaal' || sc === 'gramherh' ? 'vandaag' : sc;
 const TabY = {};
 const heeftGram = () => typeof Gram !== 'undefined';
@@ -5798,6 +5799,177 @@ function normScherm() {
     S.scherm = 'boeken';
   }
   if (S.scherm === 'gram' && !heeftGram()) S.scherm = 'les';
+}
+
+/* ===================== v180: EIGEN TEKST =====================
+   Plak een Arabische tekst; de app kleurt elk woord: ken je al, nieuw, moeilijk,
+   of niet in de woordenbank. De tekst blijft alleen op dit toestel (localStorage). */
+const ET_PLEK = 'qiraa.eigentekst';
+const ET = (() => { try { return JSON.parse(localStorage.getItem(ET_PLEK) || 'null') || {}; } catch (e) { return {}; } })();
+ET.tekst = ET.tekst || ''; ET.toon = !!ET.toon; ET.uit = ET.uit || [];
+const etBewaar = () => { try { localStorage.setItem(ET_PLEK, JSON.stringify(ET)); } catch (e) { /* laat maar */ } };
+const ET_KAAL = s => (s || '').replace(/[ً-ْٰـ]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+let ET_IDX = null, ET_BRON = null;
+/* de zoeklijst: basisvorm (0), meervoud (1), stamvormen (2), vervoegingen (3) */
+function etIndex() {
+  if (ET_IDX) return;
+  ET_IDX = new Map(); ET_BRON = new Map();
+  const zet = (v, id, pr) => {
+    if (!v) return;
+    for (const x of String(v).split(/[،,/ ]+/)) {
+      const k = ET_KAAL(x); if (!k) continue;
+      let l = ET_IDX.get(k); if (!l) ET_IDX.set(k, l = []);
+      if (!l.includes(id)) { l.push(id); ET_BRON.set(k + '|' + id, pr); }
+    }
+  };
+  const rang = { harf: 0, ism: 1, fil: 2 };
+  const alle = Object.values(S.lemmas).sort((a, b) => (rang[a.cat] ?? 3) - (rang[b.cat] ?? 3));
+  for (const e of alle) zet(e.lemma, e.id, 0);
+  for (const e of alle) zet(e.mv, e.id, 1);
+  for (const e of alle) for (const f of ['madi', 'mudari', 'masdar', 'amr', 'faail']) zet(e[f], e.id, 2);
+  for (const e of alle) for (const t of Object.values(e.tabel || {})) for (const v of Object.values(t)) zet(v, e.id, 3);
+}
+const etCmp = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] - b[k]; return 0; };
+const ET_VAST = { 'لان': 'anna', 'لانه': 'anna', 'لانها': 'anna', 'بان': 'anna' };
+const ET_VOOR = ['وال', 'فال', 'بال', 'كال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل', 'ك'];
+const ET_ACHTER = ['هما', 'هم', 'ها', 'ه', 'ك', 'ي', 'نا', 'ون', 'ين', 'ات', 'ان', 'ا'];
+/* de woorden waar een vorm bij kan horen, de waarschijnlijkste eerst */
+function etZoek(w) {
+  etIndex();
+  const s = ET_KAAL(w);
+  if (ET_VAST[s] && lem(ET_VAST[s])) return [ET_VAST[s]];
+  const kand = [s], naam = [false];
+  for (const p of ET_VOOR) if (s.startsWith(p) && s.length - p.length >= 2) { kand.push(s.slice(p.length)); naam.push(p.includes('ال') || p === 'لل'); }
+  for (let i = 0, n = kand.length; i < n; i++)
+    for (const q of ET_ACHTER) if (kand[i].endsWith(q) && kand[i].length - q.length >= 2) { kand.push(kand[i].slice(0, -q.length)); naam.push(naam[i] || q === 'ا'); }
+  const r = new Map();
+  kand.forEach((c, i) => {
+    for (const id of ET_IDX.get(c) || []) {
+      const e = lem(id), bron = ET_BRON.get(c + '|' + id);
+      const sl = [bron === 3 ? 1 : 0, i === 0 ? 0 : 1, naam[i] && e.cat === 'fil' ? 1 : 0, bron, -(e.komt || []).length];
+      const oud = r.get(id);
+      if (!oud || etCmp(sl, oud) < 0) r.set(id, sl);
+    }
+  });
+  /* vader, broer, moeder met een bezittelijk achtervoegsel: أبوه / أبيه / أمه */
+  const fam = [];
+  for (const c of kand) {
+    if (['ابو', 'ابي', 'ابا'].includes(c) && lem('ab')) fam.push('ab');
+    if (['اخو', 'اخي', 'اخا'].includes(c) && lem('akh')) fam.push('akh');
+    if (c === 'ام' && lem('umm')) fam.push('umm');
+  }
+  const uit = [...r.keys()].sort((a, b) => etCmp(r.get(a), r.get(b)));
+  return [...new Set([...fam, ...uit])];
+}
+function etStatus(id) {
+  if (!id) return 'onb';
+  if (S.moeilijk.has(id)) return 'moei';
+  return S.gekend.has(id) ? 'ken' : 'nieuw';
+}
+function etOntleed(tekst) {
+  return (tekst.match(/[ء-يً-ْٰٱ]+|[^ء-يً-ْٰٱ]+/g) || []).map(t => {
+    if (!/[ء-يٱ]/.test(t)) return { t };
+    const ids = etZoek(t);
+    return { t, id: ids[0] || null, twijfel: ids.length > 1 && lem(ids[0]).cat !== lem(ids[1]).cat };
+  });
+}
+const ET_KL = { ken: 'ken je', nieuw: 'nieuw', moei: 'moeilijk', onb: 'niet in de woordenbank' };
+/* v181: los van de lessen. Alleen lezen: tik een woord voor alle info; het oog
+   toont wat je kent en wat nieuw is. Niets gaat vanzelf naar gekend/moeilijk. */
+function tekenEigenTekst() {
+  const blad = el('div', 'blad et');
+  if (!ET.toon || !ET.tekst.trim()) {
+    const ta = el('textarea', 'et-ta'); ta.value = ET.tekst; ta.dir = 'rtl'; ta.lang = 'ar';
+    ta.placeholder = 'Plak hier een Arabische tekst';
+    ta.oninput = () => { ET.tekst = ta.value; etBewaar(); };
+    blad.appendChild(ta);
+    const a = el('div', 'acties');
+    const b = el('button', 'knop bk-breed', 'Lezen');
+    b.onclick = () => { if (!ET.tekst.trim()) { ta.focus(); return; } ET.toon = true; etBewaar(); teken(); window.scrollTo(0, 0); };
+    a.appendChild(b); blad.appendChild(a);
+    return blad;
+  }
+  const W = etOntleed(ET.tekst), tel = { ken: 0, nieuw: 0, moei: 0, onb: 0 };
+  W.forEach(w => { if (/[ء-يٱ]/.test(w.t)) { w.s = etStatus(w.id); tel[w.s]++; } });
+  const bk = el('div', 'et-balkje');
+  const terug = el('button', 'et-terug', '← Andere tekst');
+  terug.onclick = () => { ET.toon = false; etBewaar(); teken(); window.scrollTo(0, 0); };
+  const oog = el('button', 'et-oog' + (ET.oog ? ' aan' : ''), ET.oog ? OOG : OOG_DICHT);
+  oog.setAttribute('aria-pressed', String(!!ET.oog)); oog.setAttribute('aria-label', 'Laat zien wat je kent en wat nieuw is');
+  oog.onclick = () => { ET.oog = !ET.oog; etBewaar(); teken(); };
+  bk.appendChild(terug); bk.appendChild(oog); blad.appendChild(bk);
+  if (ET.oog) blad.appendChild(el('div', 'et-tel', Object.keys(ET_KL).filter(k => tel[k])
+    .map(k => `<span class="${k}"><i></i>${tel[k]} ${ET_KL[k]}</span>`).join('')));
+  const tx = el('div', 'et-tekst' + (ET.oog ? ' oog' : ''));
+  tx.dir = 'rtl'; tx.lang = 'ar';
+  /* zinnen voor het woordpaneel: tot een punt, vraagteken of uitroepteken */
+  let zin = { woorden: [], ruw: '' }, zinnen = [zin];
+  W.forEach(w => {
+    if (!w.s) {
+      tx.appendChild(document.createTextNode(w.t));
+      zin.ruw += w.t;
+      if (/[.؟?!\n]/.test(w.t)) zinnen.push(zin = { woorden: [], ruw: '' });
+      return;
+    }
+    zin.ruw += w.t;
+    const z = zin, wi = z.woorden.length;
+    z.woorden.push({ w: w.t, ids: w.id ? [w.id] : [] });
+    const sp = el('span', 'w ' + w.s, esc(w.t));
+    sp.onclick = () => {
+      if (w.id) { toonWoord([w.id], z, wi, null, sp); etKnoppen(w, z); }
+      else melding('Dit woord staat niet in de woordenbank.');
+    };
+    tx.appendChild(sp);
+  });
+  blad.appendChild(tx);
+  const vt = el('a', 'et-vertaal', 'Hele tekst vertalen met Google Translate ↗');
+  vt.href = 'https://translate.google.com/?sl=ar&tl=nl&op=translate&text=' + encodeURIComponent(ET.tekst.slice(0, 4500));
+  vt.target = '_blank'; vt.rel = 'noopener';
+  blad.appendChild(vt);
+  return blad;
+}
+/* onderaan het woordpaneel: zelf kiezen of het woord bij bekend of moeilijk hoort */
+/* vertaling van de hele zin via Google Translate (alleen de zin gaat naar Google) */
+const ET_VT = {};
+async function etVertaal(t) {
+  if (ET_VT[t]) return ET_VT[t];
+  const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=nl&dt=t&q=' + encodeURIComponent(t));
+  if (!r.ok) throw new Error('vertaling mislukt');
+  const j = await r.json();
+  return (ET_VT[t] = (j[0] || []).map(x => x[0]).join('').trim());
+}
+function etKnoppen(w, z) {
+  const p = document.getElementById('paneelInhoud');
+  const zinDeel = p.querySelector('.deel');
+  const zinAr = zinDeel && zinDeel.querySelector('.zin-ar');
+  /* direct onder de Arabische zin: de vertaling van Google, dan de knoppen */
+  const ruw = ((z && z.ruw) || '').trim();
+  if (zinAr && ruw) {
+    const vt = el('div', 'zin-nl et-vt', '<span class="klein">Vertaling (Google)…</span>');
+    zinAr.after(vt);
+    etVertaal(ruw).then(t => { vt.innerHTML = esc(t) + ' <span class="et-bron">Google Translate</span>'; })
+      .catch(() => {
+        vt.innerHTML = '';
+        const a = el('a', 'et-vertaal', 'Vertaal deze zin met Google Translate ↗');
+        a.href = 'https://translate.google.com/?sl=ar&tl=nl&op=translate&text=' + encodeURIComponent(ruw);
+        a.target = '_blank'; a.rel = 'noopener'; vt.appendChild(a);
+      });
+  }
+  const d = el('div', 'et-knp');
+  if (w.twijfel) d.appendChild(el('p', 'klein', 'Zonder klinkertekens kan dit woord ook iets anders betekenen.'));
+  const ken = el('button', S.gekend.has(w.id) ? 'aan' : '', S.gekend.has(w.id) ? 'Bekend ✓' : 'Zet bij bekend');
+  ken.onclick = () => {
+    if (S.gekend.has(w.id)) S.gekend.delete(w.id); else { S.gekend.add(w.id); S.moeilijk.delete(w.id); }
+    bewaar(); sluitPaneel(); teken();
+  };
+  const m = el('button', S.moeilijk.has(w.id) ? 'aan' : '', S.moeilijk.has(w.id) ? 'Moeilijk ★' : 'Zet bij moeilijk');
+  m.onclick = () => {
+    if (S.moeilijk.has(w.id)) S.moeilijk.delete(w.id); else { S.moeilijk.add(w.id); S.gekend.delete(w.id); }
+    bewaar(); sluitPaneel(); teken();
+  };
+  const r = el('div', 'et-knpr'); r.appendChild(ken); r.appendChild(m); d.appendChild(r);
+  if (zinDeel) zinDeel.appendChild(d); else p.insertBefore(d, p.firstChild);
 }
 
 function tekenTabs() {
