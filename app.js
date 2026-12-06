@@ -6572,7 +6572,19 @@ function rtNaarLessen() {
 /* v166: de kaart als geschilderd landschap. De achtergrond is een plaatje,
    de weg, de stops en de kameel tekent de app zelf, dus elk aantal stops past.
    Later kan elk boek (of elke profeet) een eigen achtergrond krijgen: rtAchter(). */
-function rtAchter() { return 'icons/route-woestijn.webp'; }
+/* welke achtergrond bij welk boek of welke profeet; staat het plaatje er (nog) niet, dan de woestijn */
+const RT_QASAS = [[16, 'ibrahim'], [41, 'yusuf'], [63, 'nuh'], [75, 'hud'], [87, 'salih'], [134, 'musa'], [147, 'shuayb'],
+  [162, 'sulayman'], [165, 'ayyub'], [169, 'yunus'], [999, 'maryam']];
+const RT_AANWEZIG = new Set(['qasas-yusuf', 'qasas-nuh', 'qasas-hud', 'qasas-salih', 'qasas-musa', 'qasas-shuayb',
+  'qasas-sulayman', 'qasas-ayyub', 'qasas-yunus', 'qasas-maryam', 'qirat', 'bayna', 'nashieen', 'arbain', 'qudsi']);
+function rtAchter() {
+  let naam = '';
+  if (S.boek === 'qasas') naam = 'qasas-' + RT_QASAS.find(([t]) => +S.les <= t)[1];
+  else if (/^bayna/.test(S.boek)) naam = 'bayna';
+  else if (/^nashieen/.test(S.boek)) naam = 'nashieen';
+  else naam = S.boek;
+  return RT_AANWEZIG.has(naam) ? `icons/route-${naam}.webp` : 'icons/route-woestijn.webp';
+}
 function tekenKaart() {
   const stops = rtStops(), nu = rtNu(stops), n = stops.length;
   const m = document.getElementById('main');
