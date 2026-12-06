@@ -37,7 +37,7 @@ const S = {
   gram: {},          // basis grammatica: {les-id: {u, v, o: stap af; st: sterren}}
   gramLes: 'al', gramStap: 'uitleg', uitstap: null,   // uitstap: {boek, les} als je vanuit een les even naar de grammatica ging
   laatst: 'les',     // waar 'Verder waar je was' en de tab Les heen gaan: 'les' of 'gram'
-  wi: { bereik: 'gekend', boek: 'alles', op: 'woord', zoek: '', soort: 'alles', wazn: 'alles', zwak: 'alles' },
+  wi: { bereik: 'alles', aan: [], boek: 'alles', op: 'woord', zoek: '', soort: 'alles', wazn: 'alles', zwak: 'alles' },
 };
 
 /* De nummers in S.stap zijn vast (0..5, ook in de bewaarde voortgang); de
@@ -4828,8 +4828,18 @@ function tekenIndex() {
   /* ---- welke woorden horen erbij ----
      Bekend en Moeilijk zijn twee knoppen die je allebei kunt indrukken:
      allebei aan = beide lijsten, allebei uit = de hele woordenbank. */
-  if (wi.bereik === 'beide') wi.bereik = 'alles';   /* v174: allebei aan = alles */
-  if (!['gekend', 'moeilijk', 'alles', 'geen'].includes(wi.bereik)) wi.bereik = 'gekend';
+  /* v177: alle filters uit = alle woorden. Een knop aan = alleen die woorden.
+     Binnen een groep telt OF (Bekend of Moeilijk; اسم of فعل), tussen de groepen EN
+     (Bekend + اسم = de bekende اسم-woorden). Bij het openen van het tabblad staat alles uit. */
+  const ALLE5 = ['b', 'm', 'ism', 'fil', 'harf'];
+  if (!Array.isArray(wi.aan)) wi.aan = [];
+  wi.aan = ALLE5.filter(x => wi.aan.includes(x));
+  {
+    const a = wi.aan, bk = a.includes('b'), mo = a.includes('m');
+    const so = ['ism', 'fil', 'harf'].filter(x => a.includes(x));
+    wi.bereik = bk && mo ? 'beide' : bk ? 'gekend' : mo ? 'moeilijk' : 'alles';
+    wi.soort = !so.length || so.length === 3 ? 'alles' : so.join(',');
+  }
   const bron = wi.bereik === 'moeilijk' ? [...S.moeilijk]
              : wi.bereik === 'beide' ? [...new Set([...S.gekend, ...S.moeilijk])]
              : wi.bereik === 'alles' ? Object.keys(S.lemmas)
@@ -4969,34 +4979,20 @@ function tekenIndex() {
   /* v175: alles zichtbaar = alle knoppen aan. Druk je dan op één knop, dan blijft alleen die aan;
      daarna komt elke knop die je indrukt erbij. Alles weer aan = alles; alles uit = geen woorden.
      Twee groepen: Bekend/Moeilijk en de soorten. */
-  const bAlles = wi.bereik === 'alles';
-  const bek = bAlles || wi.bereik === 'gekend';
-  const moe = bAlles || wi.bereik === 'moeilijk';
-  const zetBereik = knop => {
-    let b = bAlles ? false : bek, m = bAlles ? false : moe;
-    if (bAlles) { b = knop === 'b'; m = knop === 'm'; }
-    else if (knop === 'b') b = !b; else m = !m;
-    wi.bereik = b && m ? 'alles' : !b && !m ? 'geen' : b ? 'gekend' : 'moeilijk';
-    teken();
-  };
-  const nk = (tekst, aan, cls, klik) => {
+  const nk = (tekst, code, cls) => {
+    const aan = wi.aan.includes(code);
     const b = el('button', 'wn ' + cls + (aan ? ' aan' : ''), tekst);
     b.setAttribute('aria-pressed', String(aan));
-    b.onclick = klik;
+    b.onclick = () => {
+      wi.aan = aan ? wi.aan.filter(x => x !== code) : [...wi.aan, code];
+      teken();
+    };
     neu.appendChild(b);
   };
-  const sAlles = wi.soort === 'alles';
-  const soorten = sAlles ? ['ism', 'fil', 'harf'] : wi.soort.split(',');
-  nk('Bekend', bek, 'wn-nl wn-bekend', () => zetBereik('b'));
-  nk('Moeilijk', moe, 'wn-nl wn-moei', () => zetBereik('m'));
+  nk('Bekend', 'b', 'wn-nl wn-bekend');
+  nk('Moeilijk', 'm', 'wn-nl wn-moei');
   neu.appendChild(el('span', 'wn-lijn'));
-  for (const [code, ar] of [['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']])
-    nk(ar, soorten.includes(code), 'wn-ar wn-' + code, () => {
-      const nw = sAlles ? [code] : soorten.includes(code) ? soorten.filter(x => x !== code) : [...soorten, code];
-      const rij = ['ism', 'fil', 'harf'].filter(x => nw.includes(x));
-      wi.soort = !rij.length ? 'geen' : rij.length === 3 ? 'alles' : rij.join(',');
-      teken();
-    });
+  for (const [code, ar] of [['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']]) nk(ar, code, 'wn-ar wn-' + code);
   blad.appendChild(neu);
 
   /* ---- bij werkwoorden de wazn ---- */
@@ -5808,6 +5804,8 @@ function naarTab(id) {
     if (S.scherm === 'herhaal' || S.scherm === 'gramherh') { S.scherm = 'vandaag'; S.gh = null; teken(); }
     window.scrollTo(0, 0); return;
   }
+  /* v177: het tabblad Woorden opent altijd met alle woorden en alle filters uit */
+  if (id === 'woorden') S.wi.aan = [];
   S.scherm = id === 'les' ? (S.laatst === 'gram' ? 'gram' : 'les') : id === 'woorden' ? 'lijst' : id;
   teken();
   let y = TabY[id] || 0;
