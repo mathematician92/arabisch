@@ -4828,10 +4828,12 @@ function tekenIndex() {
   /* ---- welke woorden horen erbij ----
      Bekend en Moeilijk zijn twee knoppen die je allebei kunt indrukken:
      allebei aan = beide lijsten, allebei uit = de hele woordenbank. */
-  if (!['gekend', 'moeilijk', 'beide', 'alles'].includes(wi.bereik)) wi.bereik = 'gekend';
+  if (wi.bereik === 'beide') wi.bereik = 'alles';   /* v174: allebei aan = alles */
+  if (!['gekend', 'moeilijk', 'alles', 'geen'].includes(wi.bereik)) wi.bereik = 'gekend';
   const bron = wi.bereik === 'moeilijk' ? [...S.moeilijk]
              : wi.bereik === 'beide' ? [...new Set([...S.gekend, ...S.moeilijk])]
              : wi.bereik === 'alles' ? Object.keys(S.lemmas)
+             : wi.bereik === 'geen' ? []
              : [...S.gekend];
   const zoekAr = sorteersleutel(wi.zoek.trim());
   const zoekNl = wi.zoek.trim().toLowerCase();
@@ -4868,6 +4870,7 @@ function tekenIndex() {
     ? `${rijen.length} ${rijen.length === 1 ? 'woord staat' : 'woorden staan'} op je moeilijke lijst.`
     : wi.bereik === 'beide'
       ? `${rijen.length} ${rijen.length === 1 ? 'woord' : 'woorden'} die je kent of moeilijk vindt.`
+    : wi.bereik === 'geen' ? ''
     : wi.bereik === 'alles'
       ? `${rijen.length} van de ${Object.keys(S.lemmas).length} woorden in de bank.`
       : `${rijen.length} ${rijen.length === 1 ? 'woord' : 'woorden'} die je kent` +
@@ -4963,26 +4966,35 @@ function tekenIndex() {
   /* ---- v147: één rij zachte knoppen: Bekend, Moeilijk | اسم فعل حرف ----
      Ingedrukt = in het vlak en in de eigen kleur. Niets ingedrukt = alles. */
   const neu = el('div', 'wi-neu');
-  const bek = wi.bereik === 'gekend' || wi.bereik === 'beide';
-  const moe = wi.bereik === 'moeilijk' || wi.bereik === 'beide';
-  const zetBereik = (b, m) => { wi.bereik = b && m ? 'beide' : b ? 'gekend' : m ? 'moeilijk' : 'alles'; teken(); };
+  /* v175: alles zichtbaar = alle knoppen aan. Druk je dan op één knop, dan blijft alleen die aan;
+     daarna komt elke knop die je indrukt erbij. Alles weer aan = alles; alles uit = geen woorden.
+     Twee groepen: Bekend/Moeilijk en de soorten. */
+  const bAlles = wi.bereik === 'alles';
+  const bek = bAlles || wi.bereik === 'gekend';
+  const moe = bAlles || wi.bereik === 'moeilijk';
+  const zetBereik = knop => {
+    let b = bAlles ? false : bek, m = bAlles ? false : moe;
+    if (bAlles) { b = knop === 'b'; m = knop === 'm'; }
+    else if (knop === 'b') b = !b; else m = !m;
+    wi.bereik = b && m ? 'alles' : !b && !m ? 'geen' : b ? 'gekend' : 'moeilijk';
+    teken();
+  };
   const nk = (tekst, aan, cls, klik) => {
     const b = el('button', 'wn ' + cls + (aan ? ' aan' : ''), tekst);
     b.setAttribute('aria-pressed', String(aan));
     b.onclick = klik;
     neu.appendChild(b);
   };
-  const soorten = wi.soort === 'alles' ? [] : wi.soort.split(',');
-  nk('Bekend', bek, 'wn-nl wn-bekend', () => zetBereik(!bek, moe));
-  nk('Moeilijk', moe, 'wn-nl wn-moei', () => zetBereik(bek, !moe));
+  const sAlles = wi.soort === 'alles';
+  const soorten = sAlles ? ['ism', 'fil', 'harf'] : wi.soort.split(',');
+  nk('Bekend', bek, 'wn-nl wn-bekend', () => zetBereik('b'));
+  nk('Moeilijk', moe, 'wn-nl wn-moei', () => zetBereik('m'));
   neu.appendChild(el('span', 'wn-lijn'));
   for (const [code, ar] of [['ism', 'اسم'], ['fil', 'فعل'], ['harf', 'حرف']])
     nk(ar, soorten.includes(code), 'wn-ar wn-' + code, () => {
-      /* v147: meer soorten tegelijk; alle drie of geen = alles */
-      const nw = soorten.includes(code) ? soorten.filter(x => x !== code) : [...soorten, code];
+      const nw = sAlles ? [code] : soorten.includes(code) ? soorten.filter(x => x !== code) : [...soorten, code];
       const rij = ['ism', 'fil', 'harf'].filter(x => nw.includes(x));
-      /* alle drie ingedrukt blijft zichtbaar ingedrukt, maar filtert niets weg */
-      wi.soort = !rij.length ? 'alles' : rij.join(',');
+      wi.soort = !rij.length ? 'geen' : rij.length === 3 ? 'alles' : rij.join(',');
       teken();
     });
   blad.appendChild(neu);
@@ -5050,7 +5062,9 @@ function tekenIndex() {
   }
 
   if (!rijen.length) {
-    blad.appendChild(el('div', 'leeg', wi.zoek.trim()
+    blad.appendChild(el('div', 'leeg', wi.bereik === 'geen' || wi.soort === 'geen'
+      ? 'Alle knoppen staan uit. Zet er een aan om woorden te zien.'
+      : wi.zoek.trim()
       ? 'Niets gevonden.'
       : 'Hier komen de woorden te staan zodra je een les hebt afgerond.'));
     return blad;
@@ -6599,14 +6613,18 @@ function tekenKaart() {
   const stops = rtStops(), nu = rtNu(stops), n = stops.length;
   const m = document.getElementById('main');
   const W = Math.max(300, Math.min(440, (m.clientWidth || 380) - 24));
-  /* de ruimte tussen de stops: alles op één scherm als het kan */
-  const y0 = 136;
-  const beschik = (window.innerHeight || 700) - 66 - 100 - y0 - 56;
-  const dy = Math.round(Math.max(56, Math.min(74, beschik / Math.max(1, n))));
+  /* v173: de hele route past op het scherm, zonder scrollen. De ruimte tussen de stops
+     volgt de schermhoogte; bij veel stops of een klein scherm worden de stops kleiner. */
+  const boven = 70, onder = 90;
+  const beschik = Math.max(300, (window.innerHeight || 700) - boven - onder);
+  let y0 = 74, dy = (beschik - y0 - 24) / n;
+  const maat = dy < 40 ? 'klein' : dy < 52 ? 'compact' : '';
+  if (maat) { y0 = maat === 'klein' ? 54 : 62; dy = (beschik - y0 - 24) / n; }
+  dy = Math.round(Math.min(74, dy));
   const X = [.30, .42, .34, .27, .38, .44, .32, .27, .36, .43, .31, .28];
   const pts = stops.map((_, i) => [Math.round(W * X[i % X.length]) + 6, y0 + i * dy]);
-  const fy = y0 + n * dy + 14;
-  const H = fy + 40;
+  const fy = y0 + n * dy;
+  const H = fy + 24;
   /* een foto met een eigen pad: het plaatje schuift mee met de kaart en de stops liggen op het pad */
   const padNaam = rtPadNaam(), PF = padNaam && RT_PAD[padNaam];
   let Wb = 0, sch = 1, ox = 0;
@@ -6634,11 +6652,9 @@ function tekenKaart() {
   if (PF) { ach.style.width = Wb + 'px'; ach.style.height = (H + 20) + 'px'; }
   w.classList.toggle('foto-pad', !!PF);
   w.appendChild(ach);
-  const k = el('div', 'rt-kaart');
+  const k = el('div', 'rt-kaart' + (maat ? ' ' + maat : ''));
   k.style.width = W + 'px'; k.style.height = H + 'px';
-  const klaar = stops.filter(s => rtIsAf(s)).length;
-  k.innerHTML = `<div class="rt-voortgang">Lesroute · ${klaar} van ${n} klaar<span class="rt-vg-balk">${stops.map(s => `<i class="${rtIsAf(s) ? 'a' : ''}"></i>`).join('')}</span></div>` +
-    `<svg class="rt-pad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="r" d="${d}"/><path class="z" d="${d}"/><path class="s" d="${d}"/></svg>`;
+  k.innerHTML = `<svg class="rt-pad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="r" d="${d}"/><path class="z" d="${d}"/><path class="s" d="${d}"/></svg>`;
   const VINK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   stops.forEach((st, i) => {
     const [x, y] = pts[i], af = rtIsAf(st), isNu = i === nu;
