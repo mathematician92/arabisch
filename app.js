@@ -6569,65 +6569,68 @@ function rtNaarLessen() {
 }
 
 /* ---- de kaart ---- */
-const KAMEEL = '<svg width="64" height="58" viewBox="0 0 64 58" aria-hidden="true"><ellipse cx="30" cy="55" rx="20" ry="3" fill="rgba(0,0,0,.18)"/>' +
-  '<g stroke="#6b4a12" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">' +
-  '<path d="M14 36 L12 53 M20 37 L20 53 M38 37 L38 53 M44 36 L46 53" fill="none" stroke-width="4" stroke="#b98336"/>' +
-  '<path d="M10 38 C 6 30, 10 22, 16 22 C 19 12, 27 12, 29 20 C 32 14, 39 14, 41 22 C 45 22, 47 28, 47 34 C 47 40, 40 41, 30 41 C 20 41, 12 42, 10 38 Z" fill="#d9a24c"/>' +
-  '<path d="M44 30 C 48 24, 49 16, 50 10 C 51 6, 55 5, 58 7 L 61 9 C 62 11, 60 13, 57 12 L 55 12 C 54 18, 52 26, 47 34 Z" fill="#d9a24c"/>' +
-  '<circle cx="56" cy="8.5" r="1.2" fill="#3a2a0a" stroke="none"/>' +
-  '<path d="M22 21 C 24 17, 34 17, 35 21 L 34 26 L 23 26 Z" fill="#0B5D52"/>' +
-  '<rect x="24" y="11" width="10" height="8" rx="1.5" fill="#FFFDF8"/><path d="M29 11 L29 19" stroke="#0B5D52"/>' +
-  '<path d="M22 26 L 35 26" stroke="#C8921A" stroke-width="2.5"/></g></svg>';
+/* v166: de kaart als geschilderd landschap. De achtergrond is een plaatje,
+   de weg, de stops en de kameel tekent de app zelf, dus elk aantal stops past.
+   Later kan elk boek (of elke profeet) een eigen achtergrond krijgen: rtAchter(). */
+function rtAchter() { return 'icons/route-woestijn.webp'; }
 function tekenKaart() {
-  const stops = rtStops(), nu = rtNu(stops);
+  const stops = rtStops(), nu = rtNu(stops), n = stops.length;
   const m = document.getElementById('main');
   const W = Math.max(300, Math.min(440, (m.clientWidth || 380) - 24));
-  const xL = Math.round(W * .36), xR = Math.round(W * .64), y0 = 74, dy = 66;
-  const pts = stops.map((_, i) => [i % 2 ? xR : xL, y0 + i * dy]);
-  const fy = y0 + stops.length * dy - 4;
-  const H = fy + 44;
-  pts.push([Math.round(W / 2), fy]);
-  let d = `M${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b] = pts[i - 1], [c, e] = pts[i], my = (b + e) / 2;
+  /* de ruimte tussen de stops: alles op één scherm als het kan */
+  const y0 = 136;
+  const beschik = (window.innerHeight || 700) - 66 - 100 - y0 - 56;
+  const dy = Math.round(Math.max(56, Math.min(74, beschik / Math.max(1, n))));
+  const X = [.30, .42, .34, .27, .38, .44, .32, .27, .36, .43, .31, .28];
+  const pts = stops.map((_, i) => [Math.round(W * X[i % X.length]) + 6, y0 + i * dy]);
+  const fy = y0 + n * dy + 14;
+  const H = fy + 40;
+  const alle = [[pts[0][0], pts[0][1] - 60], ...pts, [Math.round(W / 2), fy]];
+  let d = `M${alle[0][0]} ${alle[0][1]}`;
+  for (let i = 1; i < alle.length; i++) {
+    const [a, b] = alle[i - 1], [c, e] = alle[i], my = (b + e) / 2;
     d += ` C ${a} ${my}, ${c} ${my}, ${c} ${e}`;
   }
+  const w = el('div', 'rt-kaart-wrap');
+  const ach = el('div', 'rt-achter'); ach.style.backgroundImage = `url('${rtAchter()}')`;
+  w.appendChild(ach);
   const k = el('div', 'rt-kaart');
   k.style.width = W + 'px'; k.style.height = H + 'px';
-  k.innerHTML = `<svg class="rt-pad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d}"/></svg>`;
+  const klaar = stops.filter(s => rtIsAf(s)).length;
+  k.innerHTML = `<div class="rt-voortgang">Lesroute · ${klaar} van ${n} klaar<span class="rt-vg-balk">${stops.map(s => `<i class="${rtIsAf(s) ? 'a' : ''}"></i>`).join('')}</span></div>` +
+    `<svg class="rt-pad" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="r" d="${d}"/><path class="z" d="${d}"/><path class="s" d="${d}"/></svg>`;
+  const VINK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   stops.forEach((st, i) => {
     const [x, y] = pts[i], af = rtIsAf(st), isNu = i === nu;
     const kl = af ? 'af' : isNu ? 'nu' : 'dicht';
-    const b = el('button', 'rt-stop ' + kl, af ? '✓' : String(i + 1));
+    const b = el('button', 'rt-stop ' + kl);
     b.style.left = x + 'px'; b.style.top = y + 'px';
+    b.style.setProperty('--mx', (W - x - 36) + 'px');
+    const sub = st.sub ? `<small>${arSpan(esc(st.sub))}</small>` : '';
+    b.innerHTML = (isNu ? '<span class="rt-plat" aria-hidden="true"></span>' : `<span class="rt-bol" aria-hidden="true">${af ? VINK : ''}</span>`) +
+      `<span class="rt-pil"><span class="rt-pnaam"><span class="nr">${i + 1}.</span> ${esc(st.naam)}</span>${sub}</span>`;
     b.setAttribute('aria-label', `${st.naam}${st.sub ? ' ' + st.sub : ''}: ${af ? 'af, nog een keer doen' : isNu ? 'nu' : 'nog niet'}`);
     if (af || isNu) b.onclick = () => rtOpen(st.id); else b.disabled = true;
     k.appendChild(b);
-    const lab = el('div', 'rt-lab ' + kl + (x < W / 2 ? ' l' : ' r'),
-      esc(st.naam) + (st.sub ? `<small>${arSpan(esc(st.sub))}</small>` : ''));
-    if (x < W / 2) lab.style.right = (W - x + 32) + 'px'; else lab.style.left = (x + 32) + 'px';
-    lab.style.top = y + 'px';
-    if (af || isNu) lab.onclick = () => rtOpen(st.id);
-    k.appendChild(lab);
   });
-  k.appendChild(Object.assign(el('div', 'rt-vlag', '🏁'), { style: `left:${W / 2}px;top:${fy}px` }));
-  const vl = el('div', 'rt-lab r' + (nu < 0 ? ' nu' : ''), 'Les klaar'); vl.style.left = (W / 2 + 24) + 'px'; vl.style.top = fy + 'px';
-  k.appendChild(vl);
-  /* de kameel: bij de stop waar je bent, of bij de vlag; komt hij net van een stop, dan loopt hij */
-  const doel = nu < 0 ? stops.length : nu;
-  const kam = el('div', 'rt-kameel', KAMEEL);
-  const zet = j => { const [x, y] = pts[j]; kam.style.left = x + 'px'; kam.style.top = (y - 30) + 'px'; kam.classList.toggle('spiegel', x < W / 2); };
-  const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van < pts.length ? RT.van : null;
+  const fin = el('div', 'rt-finish' + (nu < 0 ? ' nu' : ''), nu < 0 ? '<span class="rt-plat" aria-hidden="true"></span><b>Les klaar</b>' : '<b>Les klaar</b>');
+  fin.style.left = (W / 2) + 'px'; fin.style.top = fy + 'px';
+  k.appendChild(fin);
+  /* de kameel staat óp de stop waar je bent (of op de finish); komt hij net van een stop, dan loopt hij */
+  const doel = nu < 0 ? n : nu;
+  const plek = j => j >= n ? [W / 2, fy] : pts[j];
+  const kam = el('img', 'rt-kameel'); kam.src = 'icons/kameel.webp'; kam.alt = '';
+  const zet = j => { const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px'; };
+  const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van <= n ? RT.van : null;
   zet(van != null ? van : doel);
   k.appendChild(kam);
   if (van != null) requestAnimationFrame(() => requestAnimationFrame(() => { kam.classList.add('loopt'); zet(doel); }));
   RT.van = null;
-  const w = el('div', 'rt-kaart-wrap');
   w.appendChild(k);
   /* de stop waar je bent in beeld */
   requestAnimationFrame(() => {
-    const y = pts[doel][1] + k.getBoundingClientRect().top + window.scrollY;
-    if (y > window.innerHeight * .55) window.scrollTo(0, y - window.innerHeight * .4);
+    const y = plek(doel)[1] + k.getBoundingClientRect().top + window.scrollY;
+    if (y > window.innerHeight * .6) window.scrollTo(0, y - window.innerHeight * .45);
   });
   return w;
 }

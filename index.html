@@ -1677,25 +1677,52 @@ body.rt-aan main{padding-bottom:160px}
 body.rt-aan:not(.rt-in) main{padding-bottom:100px}
 body.rt-aan .melding{bottom:150px}
 /* de kaart */
-.rt-kaart-wrap{display:flex;justify-content:center;padding:4px 0 8px}
-.rt-kaart{position:relative}
+/* v166: de kaart als landschap */
+.rt-kaart-wrap{display:flex;justify-content:center;padding:0 0 8px;position:relative}
+.rt-achter{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);z-index:-1;
+  background:#f1d39c center top/cover no-repeat}
+body.rt-aan:not(.rt-in){background:#f1d39c}
+@media(min-width:600px){body.rt-aan:not(.rt-in){background:var(--paper)}}
+.rt-kaart{position:relative;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.rt-voortgang{position:absolute;left:0;right:0;top:12px;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;
+  background:rgba(255,248,235,.93);color:#5b3d17;font-size:13.5px;box-shadow:0 2px 8px rgba(120,80,20,.15);white-space:nowrap;z-index:4}
+.rt-vg-balk{flex:1;display:flex;gap:3px}
+.rt-vg-balk i{flex:1;height:9px;border-radius:5px;background:#ecd9b6}
+.rt-vg-balk i.a{background:#0E7C72}
 .rt-pad{position:absolute;left:0;top:0;overflow:visible}
-.rt-pad path{fill:none;stroke:var(--goud);stroke-width:8;stroke-linecap:round;stroke-dasharray:1 15}
-.rt-stop{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;
-  font:700 18px 'IBM Plex Sans',system-ui,sans-serif;background:var(--card);border:3px solid var(--line);color:var(--faded);z-index:2;cursor:pointer}
-.rt-stop.af{background:var(--goud);border-color:#a87610;color:#fff}
-.rt-stop.nu{background:var(--rubric);border-color:var(--diep);color:#fff;box-shadow:0 0 0 7px color-mix(in srgb,var(--rubric) 20%,transparent)}
+.rt-pad path{fill:none;stroke-linecap:round}
+.rt-pad .r{stroke:rgba(170,110,40,.28);stroke-width:30}
+.rt-pad .z{stroke:#fbeed2;stroke-width:22}
+.rt-pad .s{stroke:#d9b277;stroke-width:2.5;stroke-dasharray:9 9}
+.rt-stop{position:absolute;transform:translateY(-50%);display:flex;align-items:center;padding:0;margin:0;border:0;background:none;
+  font:inherit;text-align:left;cursor:pointer;z-index:2;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .rt-stop:disabled{cursor:default}
-.rt-lab{position:absolute;transform:translateY(-50%);font-size:13.5px;font-weight:600;line-height:1.25;color:var(--ink);max-width:calc(36% - 36px);cursor:pointer}
-.rt-lab.l{text-align:right}
-.rt-lab.dicht{color:var(--ink-2);font-weight:500;cursor:default}
-.rt-lab.nu{color:var(--rubric)}
-.rt-lab small{display:block;font-weight:400;font-size:12px;color:var(--ink-2)}
-.rt-lab small .ar{font-size:17px;line-height:1.1}
-.rt-vlag{position:absolute;transform:translate(-50%,-50%);font-size:26px}
-.rt-kameel{position:absolute;transform:translate(-50%,-72%);z-index:3;pointer-events:none;
-  filter:drop-shadow(0 0 3px var(--paper)) drop-shadow(0 0 3px var(--paper))}
-.rt-kameel.spiegel svg{transform:scaleX(-1)}
+.rt-bol{width:34px;height:34px;margin-left:-17px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;z-index:1;box-sizing:border-box}
+.rt-pil{margin-left:-12px;padding:7px 16px 7px 20px;border-radius:999px;font-weight:700;font-size:15.5px;line-height:1.2;
+  max-width:var(--mx);overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.rt-pil small{display:block;font-weight:500;font-size:12.5px;opacity:.9;overflow:hidden;text-overflow:ellipsis}
+.rt-pil small .ar{font-size:16px;line-height:1.2}
+.rt-pnaam{display:block;overflow:hidden;text-overflow:ellipsis}
+.rt-pil .nr{opacity:.8;font-weight:600}
+.rt-stop.af .rt-bol{background:#1f9a55;border:3px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.25)}
+.rt-stop.af .rt-pil{background:linear-gradient(#11786c,#0B5D52);color:#fff;border:1.5px solid #e6c46d;box-shadow:0 3px 6px rgba(0,0,0,.2)}
+.rt-stop.dicht .rt-bol{background:#fff8ea;border:4px solid #a8692e;box-shadow:0 2px 4px rgba(0,0,0,.18)}
+.rt-stop.dicht .rt-pil{background:rgba(255,246,228,.95);color:#5b3d17;box-shadow:0 2px 5px rgba(120,80,20,.18)}
+.rt-stop.nu .rt-pil{margin-left:40px;background:linear-gradient(#14897c,#0B5D52);color:#fff;font-size:19px;padding:10px 22px;
+  border:2px solid #ffe27a;box-shadow:0 0 18px 4px rgba(255,214,90,.75)}
+.rt-stop.nu{--mx:260px}
+/* het plateau onder de kameel */
+.rt-plat{position:absolute;left:-38px;top:50%;margin-top:-6px;width:76px;height:26px;border-radius:50%;
+  background:radial-gradient(#fff6c8 0 35%,#ffd75a 60%,#0E7C72 61% 72%,rgba(255,214,90,0) 74%);box-shadow:0 0 18px 6px rgba(255,214,90,.7)}
+.rt-finish{position:absolute;transform:translate(-50%,-50%);z-index:2}
+.rt-finish b{display:inline-block;background:rgba(255,246,228,.95);padding:6px 14px;border-radius:999px;border:1.5px dashed #c8921a;
+  color:#0B5D52;font-size:14px;white-space:nowrap;position:relative}
+.rt-finish .rt-plat{left:50%;margin-left:-38px}
+.rt-finish.nu b{margin-left:44px;background:linear-gradient(#14897c,#0B5D52);color:#fff;border:2px solid #ffe27a;font-size:17px;padding:8px 18px;box-shadow:0 0 18px 4px rgba(255,214,90,.75)}
+.rt-finish.nu{transform:translateY(-50%)}
+.rt-finish.nu .rt-plat{left:-38px;margin-left:0}
+.rt-kameel{position:absolute;width:80px;height:auto;transform:translate(-50%,calc(-100% + 10px));z-index:3;pointer-events:none;
+  filter:drop-shadow(0 5px 3px rgba(90,50,10,.35))}
 .rt-kameel.loopt{transition:left .9s ease-in-out,top .9s ease-in-out}
 @media(prefers-reduced-motion:reduce){.rt-kameel.loopt{transition:none}}
 .bk-lijst li.rt-vast{cursor:default}
