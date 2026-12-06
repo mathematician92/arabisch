@@ -11,7 +11,7 @@
 
    VERSIE ophogen bij elke levering: dat ruimt de oude kast op.
 */
-const VERSIE = 'v171';
+const VERSIE = 'v172';
 const SCHIL = 'qiraa-schil-' + VERSIE;
 const SPUL = 'qiraa-spul-' + VERSIE;
 
@@ -32,6 +32,7 @@ const SPUL_VOORRAAD = [
   './icons/opstart.jpg',
   './icons/kopband.jpg',
   './icons/kameel.webp',
+  './icons/paard.webp',
   './icons/route-woestijn.webp',
   './lettertype/UthmanicHafs1Ver18.woff2',
   './data/boeken.json',

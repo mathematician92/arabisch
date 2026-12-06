@@ -6662,7 +6662,9 @@ function tekenKaart() {
   /* de kameel staat óp de stop waar je bent (of op de finish); komt hij net van een stop, dan loopt hij */
   const doel = nu < 0 ? n : nu;
   const plek = j => j >= n ? [PF ? pts.fyX : W / 2, fy] : pts[j];
-  const kam = el('img', 'rt-kameel'); kam.src = 'icons/kameel.webp'; kam.alt = '';
+  /* v172: in Qaṣaṣ loopt de kameel, in de andere boeken het paard */
+  const paard = S.boek !== 'qasas';
+  const kam = el('img', 'rt-kameel' + (paard ? ' paard' : '')); kam.src = paard ? 'icons/paard.webp' : 'icons/kameel.webp'; kam.alt = '';
   const zet = j => { const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px'; };
   const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van <= n ? RT.van : null;
   zet(van != null ? van : doel);
