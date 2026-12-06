@@ -6602,6 +6602,21 @@ function rtNaarLessen() {
 /* v166: de kaart als geschilderd landschap. De achtergrond is een plaatje,
    de weg, de stops en de kameel tekent de app zelf, dus elk aantal stops past.
    Later kan elk boek (of elke profeet) een eigen achtergrond krijgen: rtAchter(). */
+/* v179: de loper. Qaṣaṣ: kameel; hadith: qalam; Qirāʾa: vliegtuig;
+   Bayna en Nāshiʾīn: vliegtuig, maar het paard bij lessen over vroeger (RT_VROEGER). */
+const RT_VROEGER = new Set(['baynatwee-19', 'baynadrie-8', 'baynadrie2-3', 'baynavier-2', 'baynavier-4', 'baynavier-6', 'baynavier-8',
+  'baynavier-10', 'baynavier-12', 'baynavier-14', 'baynavier2-2', 'baynavier2-4', 'baynavier2-5', 'baynavier2-6', 'baynavier2-10',
+  'baynavier2-16', 'nashieen2-29', 'nashieen3-5', 'nashieen3-7', 'nashieen3-15', 'nashieen3-17', 'nashieen4-3', 'nashieen4-4',
+  'nashieen4-8', 'nashieen4-12', 'nashieen4-13', 'nashieen4-14', 'nashieen4-15', 'nashieen4-16', 'nashieen4-18', 'nashieen5-1',
+  'nashieen5-3', 'nashieen5-4', 'nashieen5-6', 'nashieen5-7', 'nashieen5-9']);
+function rtLoper() {
+  const b = S.boek;
+  if (b === 'qasas') return 'kameel';
+  if (b === 'arbain' || b === 'qudsi') return 'qalam';
+  if (b === 'qirat') return 'vliegtuig';
+  if (/^(bayna|nashieen)/.test(b)) return RT_VROEGER.has(b + '-' + S.les) ? 'paard' : 'vliegtuig';
+  return 'paard';
+}
 /* welke achtergrond bij welk boek of welke profeet; staat het plaatje er (nog) niet, dan de woestijn */
 const RT_QASAS = [[16, 'ibrahim'], [41, 'yusuf'], [63, 'nuh'], [75, 'hud'], [87, 'salih'], [134, 'musa'], [147, 'shuayb'],
   [162, 'sulayman'], [165, 'ayyub'], [169, 'yunus'], [999, 'maryam']];
@@ -6694,14 +6709,28 @@ function tekenKaart() {
   /* de kameel staat óp de stop waar je bent (of op de finish); komt hij net van een stop, dan loopt hij */
   const doel = nu < 0 ? n : nu;
   const plek = j => j >= n ? [PF ? pts.fyX : W / 2, fy] : pts[j];
-  /* v172: in Qaṣaṣ loopt de kameel, in de andere boeken het paard */
-  const paard = S.boek !== 'qasas';
-  const kam = el('img', 'rt-kameel' + (paard ? ' paard' : '')); kam.src = paard ? 'icons/paard.webp' : 'icons/kameel.webp'; kam.alt = '';
-  const zet = j => { const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px'; };
+  /* v179: de loper hangt af van het boek (en bij Bayna/Nāshiʾīn van de les) */
+  const loper = rtLoper();
+  const kam = el('img', 'rt-kameel ' + loper); kam.src = 'icons/' + loper + '.webp'; kam.alt = '';
+  /* het vliegtuig draait mee met de richting waarin het pad loopt */
+  const richting = j => {
+    const a = plek(j), b = plek(Math.min(n, j + 1)), c = plek(Math.max(0, j - 1));
+    const [dx, dy] = j < n ? [b[0] - a[0], b[1] - a[1]] : [a[0] - c[0], a[1] - c[1]];
+    return Math.atan2(dx, -dy) * 180 / Math.PI;
+  };
+  const zet = (j, hoek) => {
+    const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px';
+    if (loper === 'vliegtuig') kam.style.setProperty('--draai', (hoek != null ? hoek : richting(j)) + 'deg');
+  };
   const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van <= n ? RT.van : null;
   zet(van != null ? van : doel);
   k.appendChild(kam);
-  if (van != null) requestAnimationFrame(() => requestAnimationFrame(() => { kam.classList.add('loopt'); zet(doel); }));
+  if (van != null) requestAnimationFrame(() => requestAnimationFrame(() => {
+    kam.classList.add('loopt');
+    const a = plek(van), b = plek(doel);
+    zet(doel, Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI);
+    if (loper === 'vliegtuig') setTimeout(() => kam.style.setProperty('--draai', richting(doel) + 'deg'), 950);
+  }));
   RT.van = null;
   w.appendChild(k);
   /* de stop waar je bent in beeld */
