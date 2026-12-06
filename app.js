@@ -5918,15 +5918,22 @@ function tekenEigenTekst() {
     const sp = el('span', 'w ' + w.s, esc(w.t));
     sp.onclick = () => {
       if (w.id) { toonWoord([w.id], z, wi, null, sp); etKnoppen(w, z); }
-      else melding('Dit woord staat niet in de woordenbank.');
+      else etOnbekend(w, sp);
     };
     tx.appendChild(sp);
   });
   blad.appendChild(tx);
-  const vt = el('a', 'et-vertaal', 'Hele tekst vertalen met Google Translate ↗');
-  vt.href = 'https://translate.google.com/?sl=ar&tl=nl&op=translate&text=' + encodeURIComponent(ET.tekst.slice(0, 4500));
-  vt.target = '_blank'; vt.rel = 'noopener';
-  blad.appendChild(vt);
+  /* v183: de vertaling van de hele tekst staat er meteen onder */
+  const vt = el('div', 'et-heel');
+  vt.appendChild(el('div', 'et-heel-kop', 'Vertaling <span>Google Translate</span>'));
+  const vtx = el('div', 'et-heel-tekst', '<span class="klein">Bezig met vertalen…</span>');
+  vt.appendChild(vtx); blad.appendChild(vt);
+  etVertaalHeel(ET.tekst).then(t => { vtx.textContent = t; }).catch(() => {
+    vtx.innerHTML = '';
+    const a = el('a', 'et-vertaal', 'Vertalen lukt nu niet. Open Google Translate ↗');
+    a.href = 'https://translate.google.com/?sl=ar&tl=nl&op=translate&text=' + encodeURIComponent(ET.tekst.slice(0, 4500));
+    a.target = '_blank'; a.rel = 'noopener'; vtx.appendChild(a);
+  });
   return blad;
 }
 /* onderaan het woordpaneel: zelf kiezen of het woord bij bekend of moeilijk hoort */
@@ -5938,6 +5945,87 @@ async function etVertaal(t) {
   if (!r.ok) throw new Error('vertaling mislukt');
   const j = await r.json();
   return (ET_VT[t] = (j[0] || []).map(x => x[0]).join('').trim());
+}
+/* lange teksten in stukken van hooguit ~1500 tekens, op zinsgrenzen */
+async function etVertaalHeel(t) {
+  const stukken = [], delen = t.split(/(?<=[.؟?!\n])/);
+  let nu = '';
+  for (const d of delen) { if ((nu + d).length > 1500 && nu) { stukken.push(nu); nu = ''; } nu += d; }
+  if (nu.trim()) stukken.push(nu);
+  const uit = [];
+  for (const st of stukken) uit.push(st.trim() ? await etVertaal(st.trim()) : '');
+  return uit.join(' ');
+}
+/* een woord dat niet in de woordenbank staat: alleen de vertaling en het woordenboek */
+function etOnbekend(w, sp) {
+  const p = document.getElementById('paneelInhoud');
+  p.innerHTML = '';
+  if (vorigActief) vorigActief.classList.remove('actief');
+  sp.classList.add('actief'); vorigActief = sp;
+  const d = el('div', 'deel');
+  d.appendChild(el('div', 'lemma-groot ar et-onb-w', esc(w.t)));
+  const vt = el('div', 'lemma-nl', '<span class="klein">Bezig met vertalen…</span>');
+  d.appendChild(vt);
+  etVertaal(w.t).then(t => { vt.innerHTML = esc(t) + ' <span class="et-bron">Google Translate</span>'; })
+    .catch(() => { vt.innerHTML = '<span class="klein">Vertalen lukt nu niet.</span>'; });
+  const wb = etWoordenboek(w.t);
+  if (wb) {
+    const b = el('button', 'knop zacht wb-open', 'Open in woordenboek');
+    b.onclick = () => toonScan(wb);
+    d.appendChild(b);
+  }
+  p.appendChild(d);
+  document.getElementById('paneel').classList.add('aan');
+  document.getElementById('sluier').classList.add('aan');
+}
+/* De stam raden (drie letters uit het woord, zonder voor-/achtervoegsels en
+   zwakke letters) en de bladzijde in het woordenboek zoeken. Het woordenboek
+   staat op alfabet van de stam: staat de stam niet in onze lijst, dan openen we
+   de bladzijde van de stam die er alfabetisch net voor komt. */
+const ET_ABC = 'ءابتثجحخدذرزسشصضطظعغفقكلمنهوي';
+const etHamza = s => s.replace(/[أإآؤئ]/g, 'ء');
+const etAbcSleutel = s => [...etHamza(s)].map(c => String.fromCharCode(65 + Math.max(0, ET_ABC.indexOf(c)))).join('');
+let ET_WB = null;
+function etWoordenboek(woord) {
+  if (!S.woordenboek) return null;
+  if (!ET_WB) {
+    ET_WB = new Map();
+    for (const [k, v] of Object.entries(S.woordenboek)) if ([...k].length === 3 || [...k].length === 4) ET_WB.set(etHamza(k), v);
+  }
+  let s = etHamza(woord.replace(/[\u064B-\u0652\u0670\u0640]/g, '')).replace(/[آ]/g, 'ء').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  for (const p of ['وال', 'فال', 'بال', 'كال', 'لل', 'ال']) if (s.startsWith(p) && s.length - p.length >= 3) { s = s.slice(p.length); break; }
+  for (const q of ['ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'ه', 'ك']) if (s.endsWith(q) && s.length - q.length >= 3) { s = s.slice(0, -q.length); break; }
+  const L = [...s];
+  if (L.length < 3) return null;
+  const ZWAK = 'اويتمنسه';
+  /* een zwakke laatste letter staat in het woordenboek vaak als و of ي */
+  const vind = r => [r, r.replace(/[اي]$/, 'و'), r.replace(/[او]$/, 'ي')].find(x => ET_WB.has(x));
+  let best = null;
+  const probeer = idx => {
+    let kost = 0;
+    L.forEach((c, x) => { if (!idx.includes(x)) kost += ZWAK.includes(c) ? 1 : 6; });
+    /* een م, ت, ي of ن vooraan is bij langere woorden meestal een voorvoegsel */
+    if (idx[0] === 0 && L.length >= 4 && 'متين'.includes(L[0])) kost += 1.5;
+    const r0 = idx.map(i => L[i]).join(''), r = vind(r0);
+    if (idx.length === 4 && !r) return;
+    if (r) kost -= idx.length === 4 ? 3 : 2;
+    if (!best || kost < best.kost) best = { r: r || r0, kost };
+  };
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (let k = j + 1; k < L.length; k++) {
+    probeer([i, j, k]);
+    for (let m = k + 1; m < L.length; m++) probeer([i, j, k, m]);
+  }
+  if (!best) return null;
+  if (ET_WB.has(best.r)) return ET_WB.get(best.r);
+  /* de stam die alfabetisch net ervoor komt */
+  const sl = etAbcSleutel(best.r);
+  let voor = null, vs = '';
+  for (const [k, v] of ET_WB) { const ks = etAbcSleutel(k); if (ks <= sl && ks > vs) { vs = ks; voor = v; } }
+  if (!voor) return null;
+  const blad = voor.paginas[voor.paginas.length - 1];
+  const nr = parseInt(blad), kant = blad.replace(/\d+/, '');
+  const volgend = kant === 'a' ? nr + 'b' : (nr + 1) + 'a';
+  return { wortel: best.r, paginas: [blad, volgend], regel: 0, totaal: 1, benaderd: true };
 }
 function etKnoppen(w, z) {
   const p = document.getElementById('paneelInhoud');
