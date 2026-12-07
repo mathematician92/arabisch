@@ -5568,7 +5568,6 @@ function teken() {
   if (S.scherm === 'vandaag') { m.appendChild(tekenVandaag()); return; }
   if (S.scherm === 'boeken') { m.appendChild(tekenBoeken()); return; }
   if (S.scherm === 'instel') { m.appendChild(tekenInstel()); return; }
-  if (S.scherm === 'tekst') { m.appendChild(tekenEigenTekst()); return; }
   if (S.scherm === 'gram') { if (inUitstap()) m.appendChild(uitstapBalk()); m.appendChild(tekenGram()); return; }
 
   const L = les(S.les);
@@ -5754,7 +5753,6 @@ const TABS = [
   ['vandaag', 'Vandaag', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
   ['boeken', 'Boeken', '<rect x="4" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="18" rx="1"/><path d="M16.5 4.5l3.5 1-4 15.5-3.3-.9"/>'],
   ['woorden', 'Woorden', '<path d="M4 6h16M4 12h16M4 18h10"/>'],
-  ['tekst', 'Tekst', '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>'],
   ['instel', 'Instellingen', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
 ];
 const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', tekst: 'Eigen tekst', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
@@ -5792,6 +5790,8 @@ function zetTitel(html) {
 }
 /* oude schermnamen: het overzicht van een boek of reeks is nu de tab Boeken */
 function normScherm() {
+  /* v184: het tabblad Tekst is (voorlopig) weg */
+  if (S.scherm === 'tekst') S.scherm = 'vandaag';
   if (S.scherm === 'boek') { S.boekTab = chipVan(S.boek); S.scherm = 'boeken'; }
   else if (S.scherm === 'reeks') {
     const r = S.reeks || (reeksVan(S.boek) || {}).id;
