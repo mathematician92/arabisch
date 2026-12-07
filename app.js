@@ -5203,8 +5203,8 @@ function tekenIndex() {
    Gespreide herhaling over alle boeken heen. Een woord komt erin zodra je het
    in het oefenboekje bij Overhoren (Nederlands → Arabisch) goed hebt, of
    zodra het op je moeilijke lijst staat.
-   Zes bakjes: na 1 dag, 3 dagen, 1 week, 2 weken, 1 maand en 2 maanden.
-   Goed = een bakje verder, fout = terug naar bakje 1 (morgen weer).
+   Zes bakjes: na 1 week, 2 weken, 1 maand, 2 maanden, 3 maanden en een half jaar.
+   Goed = een bakje verder, fout = terug naar bakje 1 (over een week weer).
    Na het zesde bakje (bakje 7) zit het woord in je geheugen en komt het niet
    meer terug.
    S.herh[id] = volgnummer·1e7 + bakje·1e6 + dag. Het volgnummer loopt alleen
@@ -5212,19 +5212,22 @@ function tekenIndex() {
    S.herhBron[id] = de les waar het woord vandaan kwam.
    De ronde van vandaag (S.hh) is van dit apparaat; hij staat apart bewaard. */
 const HH_MAX = 30;
-const HH_DAGEN = [1, 3, 7, 14, 30, 60];          /* wachttijd ná bakje 1..6 */
+/* v190: nooit eerder dan na een week. Een nieuw woord en een fout woord
+   komen over 7 dagen terug; daarna 2 weken, 1, 2, 3 en 6 maanden */
+const HH_EERST = 7;
+const HH_DAGEN = [7, 14, 30, 60, 90, 180];       /* wachttijd ná bakje 1..6 */
 const hhVandaag = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const hhLees = id => { const v = (S.herh || {})[id] || 0; return { seq: Math.floor(v / 1e7), bak: Math.floor(v / 1e6) % 10, dag: v % 1e6 }; };
 function hhZet(id, bak, dag) { S.herh[id] = (hhLees(id).seq + 1) * 1e7 + bak * 1e6 + dag; }
 function hhErbij(id, bron = lesSleutel()) {
   if (!S.herh) S.herh = {};
   if (S.herh[id] || !lem(id)) return false;
-  hhZet(id, 1, hhVandaag() + 1);
+  hhZet(id, 1, hhVandaag() + HH_EERST);
   if (!S.herhBron) S.herhBron = {};
   if (bron) S.herhBron[id] = bron;
   return true;
 }
-/* woorden op je moeilijke lijst gaan ook mee (vanaf morgen); waar ze vandaan
+/* woorden op je moeilijke lijst gaan ook mee (over een week); waar ze vandaan
    komen, zoekt hhBron dan zelf op */
 function hhMoeilijk() {
   let nieuw = false;
@@ -5309,7 +5312,8 @@ function hhVraag(it) {
 }
 function hhWanneer(d) {
   return d <= 1 ? 'morgen' : d < 7 ? 'over ' + d + ' dagen' : d === 7 ? 'over 1 week' : d === 14 ? 'over 2 weken'
-    : d === 30 ? 'over 1 maand' : d === 60 ? 'over 2 maanden' : 'over ' + d + ' dagen';
+    : d === 30 ? 'over 1 maand' : d === 60 ? 'over 2 maanden' : d === 90 ? 'over 3 maanden'
+    : d === 180 ? 'over een half jaar' : 'over ' + d + ' dagen';
 }
 function hhAntwoord(juist, antwoord) {
   const H = S.hh, k = H.rij[0], it = H.items[k];
@@ -5325,7 +5329,7 @@ function hhAntwoord(juist, antwoord) {
       hhZet(it.id, bak, bak >= 7 ? nu : nu + HH_DAGEN[bak - 1]);
       H.uitslag[k] = 'goed';
     } else {
-      hhZet(it.id, 1, nu + 1);
+      hhZet(it.id, 1, nu + HH_EERST);
       H.uitslag[k] = 'mis';
     }
     bewaar();
@@ -5429,10 +5433,10 @@ function tekenHerhaal() {
 
   /* ---- klaar ---- */
   if (H.af) {
-    const terug = hhOpDag(hhVandaag() + 1);
+    const terug = H.items.length - H.goed;
     blad.appendChild(el('div', 'bk-kop', H.extra ? 'Klaar!' : 'Klaar voor vandaag!'));
     blad.appendChild(el('p', 'bk-sub', `Je hebt ${H.items.length} ${H.items.length === 1 ? 'woord' : 'woorden'} herhaald.`));
-    hhStat(blad, [[H.goed, 'meteen goed'], [terug, 'morgen terug'], [hhIn(), 'woorden in je herhaling']]);
+    hhStat(blad, [[H.goed, 'meteen goed'], [terug, 'over een week terug'], [hhIn(), 'woorden in je herhaling']]);
     if (hhGeheugen()) blad.appendChild(el('p', 'bk-noot', `${hhGeheugen()} ${hhGeheugen() === 1 ? 'woord zit' : 'woorden zitten'} al in je geheugen: die komen niet meer terug.`));
     hhWeek(blad);
     hhTerugKnop(blad, 'Terug naar je les');
@@ -5481,7 +5485,7 @@ function tekenHerhaal() {
     const bak = Math.min(6, h.bak);
     u += '<div class="hh-dozen">' + [1, 2, 3, 4, 5, 6].map(i => `<i${i <= (h.bak >= 7 ? 6 : bak) ? ' class="v"' : ''}></i>`).join('') + '</div>';
     if (H.uitslag[k] === 'mis' || H.uitslag[k] === 'herhaald')
-      u += `<span class="klein">${goed ? 'Nu wel goed. ' : ''}Je ziet dit woord <b>morgen</b> weer` + (goed ? '.' : ', en straks nog een keer.') + '</span>';
+      u += `<span class="klein">${goed ? 'Nu wel goed. ' : ''}Je ziet dit woord <b>over een week</b> weer` + (goed ? '.' : ', en straks nog een keer.') + '</span>';
     else if (h.bak >= 7) u += '<span class="klein">Dit woord zit nu in je geheugen: het komt niet meer terug.</span>';
     else u += `<span class="klein">Je ziet dit woord weer <b>${hhWanneer(h.dag - hhVandaag())}</b>.</span>`;
     kaart.appendChild(el('div', 'uitleg', u));
