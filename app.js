@@ -696,6 +696,12 @@ function hoofdstukVan(nr, boek = S.boek) {
 function lesKop() {
   return lesNaam(S.les);
 }
+/* v189: heeft een les dezelfde titel als zijn hoofdstuk (Kalīla wa-Dimna),
+   dan heeft hij geen eigen naam en heet hij gewoon 'Les 3' */
+function eigenTitel(L, boek = S.boek) {
+  const k = lesKern(L.titel) || '', h = hoofdstukVan(L.nr, boek);
+  return h && h.titel && k === h.titel ? '' : k;
+}
 function hoofdstukLabel(h) {
   /* 'Hoofdstuk 4 · Hūd — الْعَاصِفَةُ' */
   const kop = 'Hoofdstuk ' + (h.nr || '') + (h.profeet ? ' \u00B7 ' + h.profeet : '');
@@ -835,7 +841,7 @@ function tekenKop() {
     /* binnen een hoofdstuk telt de app opnieuw vanaf 1 */
     /* ✓ = afgerond */
     o.textContent = (h ? '\u2003' : '') + (S.afgerond.has(S.boek + '-' + L.nr) ? '\u2713 ' : '') + lesNaam(L.nr) + (d ? '  \u00B7  Dars ' + d : '') +
-                    (lesKern(L.titel) ? '  \u2014  ' + lesKern(L.titel) : '');
+                    (eigenTitel(L) ? '  \u2014  ' + eigenTitel(L) : '');
     if (L.nr === S.les && !(S.scherm === 'boek' && S.hfd)) o.selected = true;
     bak.appendChild(o);
   }
@@ -977,9 +983,12 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
     const af = S.afgerond.has(sl(L.nr)), gel = S.gelezen.has(sl(L.nr));
     const nu = boekId === S.boek && L.nr === S.les;
     const b = el('button', 'ov-les' + (af ? ' af' : gel ? ' gel' : '') + (nu ? ' nu' : ''));
-    const d = darsNr(L.titel), kern = lesKern(L.titel) || L.titel;
-    b.innerHTML = `<span class="ov-nr">${lesInHoofdstuk(L.nr, boekId)}${d ? ' · Dars ' + d : ''}</span>` +
-      `<span class="ov-titel">${esc(kern)}</span>`;
+    const d = darsNr(L.titel), hk0 = hoofdstukVan(L.nr, boekId),
+      kern0 = lesKern(L.titel) || L.titel, kern = hk0 && hk0.titel === kern0 ? '' : kern0;
+    b.innerHTML = kern
+      ? `<span class="ov-nr">${lesInHoofdstuk(L.nr, boekId)}${d ? ' · Dars ' + d : ''}</span>` +
+        `<span class="ov-titel">${esc(kern)}</span>`
+      : `<span class="ov-titel nl">Les ${lesInHoofdstuk(L.nr, boekId)}</span>`;
     b.title = (af ? 'Afgerond' : gel ? 'Gelezen' : 'Nog niet begonnen');
     b.onclick = () => { gaNaar(boekId, L.nr); window.scrollTo(0, 0); };
     rooster.appendChild(b);
