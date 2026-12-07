@@ -1741,6 +1741,11 @@ body.rt-aan:not(.rt-in){background:#f1d39c}
 .rt-kameel.qalam{width:76px;transform:translate(-99.5%,-98.5%);filter:drop-shadow(3px 6px 3px rgba(40,30,10,.35))}
 .rt-kaart.compact .rt-kameel.vliegtuig{width:56px}.rt-kaart.klein .rt-kameel.vliegtuig{width:46px}
 .rt-kaart.compact .rt-kameel.qalam{width:50px}.rt-kaart.klein .rt-kameel.qalam{width:42px}
+/* v185: de leeuw (Kalīla wa-Dimna) loopt van bovenaf gezien over het pad en draait mee, zoals het vliegtuig */
+.rt-kameel.leeuw{width:30px;transform:translate(-50%,-50%) rotate(var(--draai,180deg));
+  filter:drop-shadow(4px 8px 4px rgba(30,25,10,.4));transition:transform .45s ease}
+.rt-kameel.leeuw.loopt{transition:left .9s ease-in-out,top .9s ease-in-out,transform .45s ease}
+.rt-kaart.compact .rt-kameel.leeuw{width:25px}.rt-kaart.klein .rt-kameel.leeuw{width:21px}
 .rt-kaart.compact .rt-pil{font-size:14px;padding:5px 13px 5px 18px}
 .rt-kaart.compact .rt-bol{width:28px;height:28px;margin-left:-14px}
 .rt-kaart.compact .rt-stop.nu .rt-pil{font-size:16px;padding:7px 16px}

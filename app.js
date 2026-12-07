@@ -721,8 +721,8 @@ function lesInHoofdstuk(nr, boek = S.boek) {
 const REEKSEN = [
   { id: 'aby', naam: 'Al-ʿArabiyya bayna yadayk', ar: 'العربية بين يديك',
     boeken: ['baynaeen', 'baynaeen2', 'baynatwee', 'baynatwee2', 'baynadrie', 'baynadrie2', 'baynavier', 'baynavier2'] },
-  { id: 'lees', naam: 'Leesboeken', ar: 'قصص النبيين · القراءة الراشدة',
-    boeken: ['qasas', 'qirat'] },
+  { id: 'lees', naam: 'Leesboeken', ar: 'قصص النبيين · القراءة الراشدة · كليلة ودمنة',
+    boeken: ['qasas', 'qirat', 'kalila'] },
   { id: 'nash', naam: 'Al-ʿArabiyya li-n-Nāshiʾīn', ar: 'العربية للناشئين',
     boeken: ['nashieen', 'nashieen2', 'nashieen3', 'nashieen4', 'nashieen5'] },
   /* v154: de hadithboeken als eigen groep, achteraan */
@@ -734,9 +734,9 @@ const reeksVan = boek => REEKSEN.find(r => r.boeken.includes(boek)) || null;
    krijgen een kleur die op geen van die vier lijkt: paars en turkoois. */
 const BOEK_KLEUR = { baynaeen: '#D5893D', baynaeen2: '#D5893D', bayna: '#D5893D', baynatwee: '#7C984E', baynatwee2: '#7C984E',
                      baynadrie: '#3F6B98', baynadrie2: '#3F6B98', baynavier: '#B5372F', baynavier2: '#B5372F',
-                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22', qudsi: '#2E5E3E' };
+                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22', qudsi: '#2E5E3E', kalila: '#B8862B' };
 const BOEK_KORT = { baynaeen: 'ABY B1D1', baynaeen2: 'ABY B1D2', bayna: 'ABY B1X', baynatwee: 'ABY B2D1', baynatwee2: 'ABY B2D2',
-                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn', qudsi: 'Qudsī' };
+                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn', qudsi: 'Qudsī', kalila: 'Kalīla' };
 
 /* Waar een woord staat, kort: in het eigen boek 'les 5' of 'H2 les 1',
    uit een ander boek 'ABY B2D1L2', 'Qaṣaṣ H2L1' of 'Qirāʾa L5'. */
@@ -5795,7 +5795,7 @@ function normScherm() {
   if (S.scherm === 'boek') { S.boekTab = chipVan(S.boek); S.scherm = 'boeken'; }
   else if (S.scherm === 'reeks') {
     const r = S.reeks || (reeksVan(S.boek) || {}).id;
-    S.boekTab = r === 'lees' ? (S.boek === 'qasas' ? 'qasas' : 'qirat') : r === 'aby' || r === 'nash' ? r : chipVan(S.boek);
+    S.boekTab = r === 'lees' ? (S.boek === 'qasas' || S.boek === 'kalila' ? S.boek : 'qirat') : r === 'aby' || r === 'nash' ? r : chipVan(S.boek);
     S.scherm = 'boeken';
   }
   if (S.scherm === 'gram' && !heeftGram()) S.scherm = 'les';
@@ -6204,7 +6204,7 @@ function tekenVandaag() {
 /* ---------------- Boeken ---------------- */
 const CHIPS = [['qirat', 'Qirāʾa'], ['qasas', 'Qaṣaṣ'], ['aby', 'Bayna yadayk'], ['nash', 'Nāshiʾīn'], ['gram', 'Grammatica']];
 function chipVan(boek) {
-  if (boek === 'qirat' || boek === 'qasas') return boek;
+  if (boek === 'qirat' || boek === 'qasas' || boek === 'kalila') return boek;
   const r = reeksVan(boek);
   return r && (r.id === 'aby' || r.id === 'nash') ? r.id : 'qirat';
 }
@@ -6217,14 +6217,14 @@ function chipKan(id) {
    (of de grammatica); het boek waarin je leest heeft een gouden bladwijzer, het
    gekozen boek staat iets omhoog. Onder elk ruggetje een streepje voortgang. */
 const PLANK = [
-  ['Leesboeken', ['qasas', 'qirat']],
+  ['Leesboeken', ['qasas', 'qirat', 'kalila']],
   [REEKSEN[0].naam, REEKSEN[0].boeken],
   [REEKSEN[2].naam, REEKSEN[2].boeken],
   [REEKSEN[3].naam, REEKSEN[3].boeken],
   /* v156: de grammatica is geen leesboek: eigen plek, helemaal achteraan */
   ['Grammatica', ['gram']],
 ];
-const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', gram: 'قواعد' };
+const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', kalila: 'كليلة ودمنة', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
 function plankKies() {
   let t = S.boekTab;
@@ -6874,6 +6874,8 @@ function rtLoper() {
   if (b === 'qasas') return 'kameel';
   if (b === 'arbain' || b === 'qudsi') return 'qalam';
   if (b === 'qirat') return 'vliegtuig';
+  /* v185: Kalīla wa-Dimna: een leeuw (van bovenaf), die net als het vliegtuig meedraait */
+  if (b === 'kalila') return 'leeuw';
   if (/^(bayna|nashieen)/.test(b)) return RT_VROEGER.has(b + '-' + S.les) ? 'paard' : 'vliegtuig';
   return 'paard';
 }
@@ -6881,7 +6883,7 @@ function rtLoper() {
 const RT_QASAS = [[16, 'ibrahim'], [41, 'yusuf'], [63, 'nuh'], [75, 'hud'], [87, 'salih'], [134, 'musa'], [147, 'shuayb'],
   [162, 'sulayman'], [165, 'ayyub'], [169, 'yunus'], [999, 'maryam']];
 const RT_AANWEZIG = new Set(['qasas-yusuf', 'qasas-nuh', 'qasas-hud', 'qasas-salih', 'qasas-musa', 'qasas-shuayb',
-  'qasas-sulayman', 'qasas-ayyub', 'qasas-yunus', 'qasas-maryam', 'qirat', 'bayna', 'nashieen', 'arbain', 'qudsi']);
+  'qasas-sulayman', 'qasas-ayyub', 'qasas-yunus', 'qasas-maryam', 'qirat', 'bayna', 'nashieen', 'arbain', 'qudsi', 'kalila']);
 /* v170: foto's met een eigen looppad (van bovenaf). Het midden van het pad als [hoogte, breedte]
    in delen van het plaatje; de stops volgen dan dat pad en de app tekent zelf geen weg. */
 const RT_PAD = {
@@ -6890,6 +6892,7 @@ const RT_PAD = {
   nashieen: { w: 1024, h: 1536, pad: [[0, .58], [.13, .62], [.26, .51], [.39, .40], [.52, .41], [.65, .51], [.78, .54], [.91, .49], [1, .40]] },
   arbain: { w: 1024, h: 1536, pad: [[0, .57], [.13, .63], [.26, .53], [.39, .41], [.52, .43], [.65, .53], [.78, .55], [.91, .48], [1, .40]] },
   qudsi: { w: 1024, h: 1536, pad: [[0, .63], [.13, .61], [.26, .51], [.39, .38], [.52, .41], [.65, .51], [.78, .53], [.91, .47], [1, .38]] },
+  kalila: { w: 1024, h: 1536, pad: [[0, .44], [.13, .38], [.26, .53], [.39, .58], [.52, .37], [.65, .42], [.78, .58], [.91, .58], [1, .50]] },
 };
 function rtPadNaam() { const u = rtAchter().match(/route-(.+)\.webp$/); return u && RT_PAD[u[1]] ? u[1] : null; }
 function rtAchter() {
@@ -6972,6 +6975,7 @@ function tekenKaart() {
   /* v179: de loper hangt af van het boek (en bij Bayna/Nāshiʾīn van de les) */
   const loper = rtLoper();
   const kam = el('img', 'rt-kameel ' + loper); kam.src = 'icons/' + loper + '.webp'; kam.alt = '';
+  const draait = loper === 'vliegtuig' || loper === 'leeuw';
   /* het vliegtuig draait mee met de richting waarin het pad loopt */
   const richting = j => {
     const a = plek(j), b = plek(Math.min(n, j + 1)), c = plek(Math.max(0, j - 1));
@@ -6980,7 +6984,7 @@ function tekenKaart() {
   };
   const zet = (j, hoek) => {
     const [x, y] = plek(j); kam.style.left = x + 'px'; kam.style.top = y + 'px';
-    if (loper === 'vliegtuig') kam.style.setProperty('--draai', (hoek != null ? hoek : richting(j)) + 'deg');
+    if (draait) kam.style.setProperty('--draai', (hoek != null ? hoek : richting(j)) + 'deg');
   };
   const van = RT.van != null && RT.van >= 0 && RT.van !== doel && RT.van <= n ? RT.van : null;
   zet(van != null ? van : doel);
@@ -6989,7 +6993,7 @@ function tekenKaart() {
     kam.classList.add('loopt');
     const a = plek(van), b = plek(doel);
     zet(doel, Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI);
-    if (loper === 'vliegtuig') setTimeout(() => kam.style.setProperty('--draai', richting(doel) + 'deg'), 950);
+    if (draait) setTimeout(() => kam.style.setProperty('--draai', richting(doel) + 'deg'), 950);
   }));
   RT.van = null;
   w.appendChild(k);
