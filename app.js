@@ -733,16 +733,16 @@ const REEKSEN = [
     boeken: ['nashieen', 'nashieen2', 'nashieen3', 'nashieen4', 'nashieen5'] },
   /* v154: de hadithboeken als eigen groep, achteraan */
   { id: 'hadith', naam: 'Hadith', ar: 'كتب الحديث',
-    boeken: ['arbain', 'qudsi'] },
+    boeken: ['arbain', 'qudsi', 'adab'] },
 ];
 const reeksVan = boek => REEKSEN.find(r => r.boeken.includes(boek)) || null;
 /* Bayna: de kleur van de omslag (boek 4 wordt rood, #B5372F). Qirāʾa en Qaṣaṣ
    krijgen een kleur die op geen van die vier lijkt: paars en turkoois. */
 const BOEK_KLEUR = { baynaeen: '#D5893D', baynaeen2: '#D5893D', bayna: '#D5893D', baynatwee: '#7C984E', baynatwee2: '#7C984E',
                      baynadrie: '#3F6B98', baynadrie2: '#3F6B98', baynavier: '#B5372F', baynavier2: '#B5372F',
-                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22', qudsi: '#2E5E3E', kalila: '#B8862B' };
+                     qirat: '#7D4FA6', qasas: '#17969C', nashieen: '#C2577F', nashieen2: '#C2577F', nashieen3: '#C2577F', nashieen4: '#C2577F', nashieen5: '#C2577F', arbain: '#6B3E22', qudsi: '#2E5E3E', kalila: '#B8862B', adab: '#3E5C8A' };
 const BOEK_KORT = { baynaeen: 'ABY B1D1', baynaeen2: 'ABY B1D2', bayna: 'ABY B1X', baynatwee: 'ABY B2D1', baynatwee2: 'ABY B2D2',
-                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn', qudsi: 'Qudsī', kalila: 'Kalīla' };
+                    baynadrie: 'ABY B3D1', baynadrie2: 'ABY B3D2', baynavier: 'ABY B4D1', baynavier2: 'ABY B4D2', qasas: 'Qaṣaṣ', qirat: 'Qirāʾa', nashieen: 'Nāsh. B1', nashieen2: 'Nāsh. B2', nashieen3: 'Nāsh. B3', nashieen4: 'Nāsh. B4', nashieen5: 'Nāsh. B5', arbain: 'Arbaʿūn', qudsi: 'Qudsī', kalila: 'Kalīla', adab: 'Adab' };
 
 /* Waar een woord staat, kort: in het eigen boek 'les 5' of 'H2 les 1',
    uit een ander boek 'ABY B2D1L2', 'Qaṣaṣ H2L1' of 'Qirāʾa L5'. */
@@ -841,7 +841,7 @@ function tekenKop() {
     /* binnen een hoofdstuk telt de app opnieuw vanaf 1 */
     /* ✓ = afgerond */
     o.textContent = (h ? '\u2003' : '') + (S.afgerond.has(S.boek + '-' + L.nr) ? '\u2713 ' : '') + lesNaam(L.nr) + (d ? '  \u00B7  Dars ' + d : '') +
-                    (eigenTitel(L) ? '  \u2014  ' + eigenTitel(L) : '');
+                    (L.naam ? '  \u2014  ' + L.naam : eigenTitel(L) ? '  \u2014  ' + eigenTitel(L) : '');
     if (L.nr === S.les && !(S.scherm === 'boek' && S.hfd)) o.selected = true;
     bak.appendChild(o);
   }
@@ -964,6 +964,8 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
     k.id = 'ov-' + boekId;
     blad.appendChild(k);
   }
+  /* v191: een boek dat maar een keuze bevat, zegt dat (al-Adab al-Mufrad) */
+  if (boek.uitleg) blad.appendChild(el('p', 'ov-boekuitleg', esc(boek.uitleg)));
   blad.appendChild(el('div', 'balk', `<i style="width:${Math.round(100 * nAf / Math.max(1, lessen.length))}%"></i>`));
   blad.appendChild(el('div', 'balk-tekst', `${nAf} van ${lessen.length} lessen afgerond` +
     (nGel ? ` · ${nGel} gelezen` : '')));
@@ -985,7 +987,9 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
     const b = el('button', 'ov-les' + (af ? ' af' : gel ? ' gel' : '') + (nu ? ' nu' : ''));
     const d = darsNr(L.titel), hk0 = hoofdstukVan(L.nr, boekId),
       kern0 = lesKern(L.titel) || L.titel, kern = hk0 && hk0.titel === kern0 ? '' : kern0;
-    b.innerHTML = kern
+    b.innerHTML = L.naam   /* v192: Kalīla — eigen Nederlandse naam per les */
+      ? `<span class="ov-nr">${lesInHoofdstuk(L.nr, boekId)}</span><span class="ov-titel nl naam">${esc(L.naam)}</span>`
+      : kern
       ? `<span class="ov-nr">${lesInHoofdstuk(L.nr, boekId)}${d ? ' · Dars ' + d : ''}</span>` +
         `<span class="ov-titel">${esc(kern)}</span>`
       : `<span class="ov-titel nl">Les ${lesInHoofdstuk(L.nr, boekId)}</span>`;
@@ -6114,7 +6118,7 @@ function naarLes() {
 }
 
 /* ---------------- Vandaag ---------------- */
-const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn', arbain: 'De 40 hadith van an-Nawawī', qudsi: '40 Hadith Qudsi' };
+const BOEK_NAAM = { qirat: 'Qirāʾa', qasas: 'Qaṣaṣ an-Nabiyyīn', arbain: 'De 40 hadith van an-Nawawī', qudsi: '40 Hadith Qudsi', adab: 'al-Adab al-Mufrad (selectie)' };
 function boekNaam(id) {
   if (BOEK_NAAM[id]) return BOEK_NAAM[id];
   const b = S.index.boeken.find(x => x.id === id) || {};
@@ -6143,7 +6147,7 @@ function tekenVandaag() {
     const L = les(S.les), vg = kernStappen(), extra = EXTRA_STAP.has(S.stap), plek = extra ? vg.indexOf(5) : Math.max(0, vg.indexOf(S.stap));
     const af = S.afgerond.has(lesSleutel());
     const volg = volgendeLes();
-    v.appendChild(el('div', 'vk-t', `<b>${esc(titelVanLes())}</b>` + (L ? `<span class="ar">${esc(lesKern(L.titel) || L.titel)}</span>` : '')));
+    v.appendChild(el('div', 'vk-t', `<b>${esc(titelVanLes())}</b>` + (L && L.naam ? `<span>${esc(L.naam)}</span>` : L ? `<span class="ar">${esc(lesKern(L.titel) || L.titel)}</span>` : '')));
     v.appendChild(el('div', 'vk-kl', esc(boekNaam(S.boek)) + ' · ' +
       (af ? 'afgerond' : extra ? 'extra oefenen: ' + STAPPEN[S.stap].t.toLowerCase() : `stap ${plek + 1} van ${vg.length}: ${STAPPEN[S.stap].t.toLowerCase()}`)));
     v.appendChild(el('div', 'vk-balk', `<i style="width:${af ? 100 : Math.round(plek / vg.length * 100)}%"></i>`));
@@ -6237,7 +6241,7 @@ const PLANK = [
   /* v156: de grammatica is geen leesboek: eigen plek, helemaal achteraan */
   ['Grammatica', ['gram']],
 ];
-const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', kalila: 'كليلة ودمنة', gram: 'قواعد' };
+const RUG_AR = { qasas: 'قصص النبيين', qirat: 'القراءة الراشدة', arbain: 'الأربعون النووية', qudsi: 'الأحاديث القدسية', kalila: 'كليلة ودمنة', adab: 'الأدب المفرد', gram: 'قواعد' };
 function rugKan(id) { return id === 'gram' ? !!heeftGram() : S.index.boeken.some(b => b.id === id); }
 function plankKies() {
   let t = S.boekTab;
@@ -6885,7 +6889,7 @@ const RT_VROEGER = new Set(['baynatwee-19', 'baynadrie-8', 'baynadrie2-3', 'bayn
 function rtLoper() {
   const b = S.boek;
   if (b === 'qasas') return 'kameel';
-  if (b === 'arbain' || b === 'qudsi') return 'qalam';
+  if (b === 'arbain' || b === 'qudsi' || b === 'adab') return 'qalam';
   if (b === 'qirat') return 'vliegtuig';
   /* v185: Kalīla wa-Dimna: een leeuw (van bovenaf), die net als het vliegtuig meedraait */
   if (b === 'kalila') return 'leeuw';
@@ -6913,6 +6917,7 @@ function rtAchter() {
   if (S.boek === 'qasas') naam = 'qasas-' + RT_QASAS.find(([t]) => +S.les <= t)[1];
   else if (/^bayna/.test(S.boek)) naam = 'bayna';
   else if (/^nashieen/.test(S.boek)) naam = 'nashieen';
+  else if (S.boek === 'adab') naam = 'arbain';   /* v191: al-Adab al-Mufrad loopt over het pad van de Arbaʿūn */
   else naam = S.boek;
   return RT_AANWEZIG.has(naam) ? `icons/route-${naam}.webp` : 'icons/route-woestijn.webp';
 }
@@ -7035,7 +7040,7 @@ function rtKopZet() {
   const stops = rtStops();
   if (!inRoute()) {
     const L = les(S.les);
-    mt.innerHTML = `<b>${esc(titelVanLes())}</b><small>${L && lesKern(L.titel) ? arSpan(esc(lesKern(L.titel))) : '&nbsp;'}</small>`;
+    mt.innerHTML = `<b>${esc(titelVanLes())}</b><small>${L && L.naam ? esc(L.naam) : L && lesKern(L.titel) ? arSpan(esc(lesKern(L.titel))) : '&nbsp;'}</small>`;
     return;
   }
   if (RT.stop.startsWith('g:')) ['btnZichtMob', 'btnLeesMob'].forEach(id => { const k = document.getElementById(id); if (k) k.hidden = true; });
