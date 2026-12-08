@@ -1403,6 +1403,8 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
   zinnen.forEach((z, zi) => {
     const span = el('span', 'zin');
     span.dataset.zin = zi;
+    /* v193: al-Adab al-Mufrad: het nummer van de hadith in het boek, vóór het begin van elke hadith */
+    if (z.hadith) span.appendChild(el('span', 'hadith-nr', 'Hadith ' + z.hadith));
     z.woorden.forEach((w, wi) => {
       if (w.ko) span.appendChild(el('span', 'haak', '\uFD3F '));
       /* Een getal of jaartal: hoort in de zin maar is geen woord om te leren.
