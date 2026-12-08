@@ -570,6 +570,10 @@ function scoreVan() {
   return S.score[k];
 }
 const lem = id => S.lemmas[id];
+/* v194: een eigennaam (اسم علم) is geen woord om te leren: hij telt nergens mee,
+   komt niet in Overhoren of Herhalen en staat niet in de woordenlijst.
+   In de tekst blijft hij aan te tikken, zodat je ziet wie het is. */
+const isNaam = id => { const e = S.lemmas && S.lemmas[id]; return !!e && e.soort === 'اسم علم'; };
 const boekNu = () => S.index.boeken.find(b => b.id === S.boek);
 const lesLijst = () => (boekNu() || { lessen: [] }).lessen;
 /* de les na deze (Qaṣaṣ heeft ook 0.5, dus niet altijd nr + 1) */
@@ -618,7 +622,7 @@ function lesIds(n) {
    les 1 niets meer op. Ze krijgen een eigen lade en tellen niet mee in de
    voortgangsbalk. */
 const BOUWSTEEN = new Set(['al', 'wa', 'fa', 'sa', 'lam_t']);
-const isBouwsteen = id => id.startsWith('_') || BOUWSTEEN.has(id);
+const isBouwsteen = id => id.startsWith('_') || BOUWSTEEN.has(id) || isNaam(id);
 
 /* eerste les waarin een woord voorkomt, vóór lesnummer `tot`.
    null = het woord is nieuw in deze les. */
@@ -1332,7 +1336,7 @@ function zichtNu() {
   return zichtKan(z) ? z : 'eerder';
 }
 function woordZicht(inhoud) {
-  const echt = inhoud.filter(i => lem(i) && losStaand(i));
+  const echt = inhoud.filter(i => lem(i) && losStaand(i) && !isNaam(i));
   const nieuwW = echt.length > 0 && echt.some(i => !plekkenVan(i).length);
   const moeiW = echt.length > 0 && !nieuwW && echt.some(isMoeilijk);
   const makW = echt.length > 0 && echt.every(i => S.gekend.has(i));
@@ -1433,6 +1437,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
       /* moeilijk = eerder gezien en nog niet bekend: overal dezelfde betekenis
          (woordenlijst, het rode oog, en de rode lijn onder het woord) */
       const { nieuwW, moeiW, makW } = markeer ? woordZicht(inhoud) : {};
+      const naamW = inhoud.length > 0 && inhoud.every(isNaam);
       if (markeer && zv !== 'alle') {
         /* v147: het oog heeft vijf standen, elk met één kleur; de rest vaag.
            Blauw: nieuw. Zwart: eerder gezien. Groen: wat je kent. Rood: moeilijk. */
@@ -1444,7 +1449,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
       const s = el('span', 'w' +
         (markeer
           ? (aan ? ' onbekend' : '') + (moeiW && !aan && (zv === 'alle' || zv === 'eerder' || zv === 'moeilijk') ? ' lastig' : '')
-          : (!gekend && !gl ? ' teleren' : '')) + zicht +
+          : (!gekend && !gl && !naamW ? ' teleren' : '')) + zicht +
         (gl ? ' geleend' : '') +
         (w.k ? ' kw' : '') + (w.u ? ' ku' : ''));
       /* w.u is de schrijfwijze van de moshaf; w.w blijft de gewone spelling,
@@ -1458,7 +1463,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
         s.textContent = vorm;
       }
       s.onclick = () => {
-        if (markeer) {
+        if (markeer && !naamW) {
           const doelen = inhoud.length ? inhoud : w.ids;
           const nu = doelen.some(i => S.geklikt.has(i));
           doelen.forEach(i => nu ? S.geklikt.delete(i) : S.geklikt.add(i));
@@ -4656,7 +4661,7 @@ function tekenMoeilijk() {
   const wr = el('div', 'kolommen');
   wr.classList.add('n' + new Set([...S.moeilijk].filter(i => lem(i)).map(i => lem(i).cat)).size);
   for (const cat of ['ism', 'fil', 'harf']) {
-    const lijst = [...S.moeilijk].filter(i => lem(i) && lem(i).cat === cat);
+    const lijst = [...S.moeilijk].filter(i => lem(i) && !isNaam(i) && lem(i).cat === cat);
     if (!lijst.length) continue;
     const c = el('div', 'kol kol-' + cat);
     c.appendChild(el('h3', null,
@@ -5227,7 +5232,7 @@ const hhLees = id => { const v = (S.herh || {})[id] || 0; return { seq: Math.flo
 function hhZet(id, bak, dag) { S.herh[id] = (hhLees(id).seq + 1) * 1e7 + bak * 1e6 + dag; }
 function hhErbij(id, bron = lesSleutel()) {
   if (!S.herh) S.herh = {};
-  if (S.herh[id] || !lem(id)) return false;
+  if (S.herh[id] || !lem(id) || isNaam(id)) return false;
   hhZet(id, 1, hhVandaag() + HH_EERST);
   if (!S.herhBron) S.herhBron = {};
   if (bron) S.herhBron[id] = bron;
@@ -5242,7 +5247,7 @@ function hhMoeilijk() {
 }
 /* woorden die op of vóór `tot` aan de beurt zijn, de oudste eerst */
 function hhKlaar(tot = hhVandaag()) {
-  return Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && h.bak >= 1 && h.bak <= 6 && h.dag <= tot; })
+  return Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && !isNaam(id) && h.bak >= 1 && h.bak <= 6 && h.dag <= tot; })
     .sort((a, b) => hhLees(a).dag - hhLees(b).dag);
 }
 /* hoeveel er vandaag nog openstaat: maximaal dertig per dag; is de ronde van
@@ -5252,9 +5257,9 @@ function hhTeDoen() {
   if (H) return H.af ? 0 : H.rij.length;
   return Math.min(HH_MAX, hhKlaar().length);
 }
-const hhOpDag = d => Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && h.bak <= 6 && h.dag === d; }).length;
-const hhIn = () => Object.keys(S.herh || {}).filter(id => lem(id) && hhLees(id).bak <= 6).length;
-const hhGeheugen = () => Object.keys(S.herh || {}).filter(id => lem(id) && hhLees(id).bak >= 7).length;
+const hhOpDag = d => Object.keys(S.herh || {}).filter(id => { const h = hhLees(id); return lem(id) && !isNaam(id) && h.bak <= 6 && h.dag === d; }).length;
+const hhIn = () => Object.keys(S.herh || {}).filter(id => lem(id) && !isNaam(id) && hhLees(id).bak <= 6).length;
+const hhGeheugen = () => Object.keys(S.herh || {}).filter(id => lem(id) && !isNaam(id) && hhLees(id).bak >= 7).length;
 const HH_PLEK = () => 'qirat.hh.' + (Opslag.gebruiker || 'los');
 function hhBewaar() { try { localStorage.setItem(HH_PLEK(), JSON.stringify(S.hh)); } catch (e) { /* geen opslag */ } }
 function hhWeg() { S.hh = null; try { localStorage.removeItem(HH_PLEK()); } catch (e) { /* laat maar */ } }
@@ -6075,7 +6080,7 @@ function etKnoppen(w, z) {
     if (S.moeilijk.has(w.id)) S.moeilijk.delete(w.id); else { S.moeilijk.add(w.id); S.gekend.delete(w.id); }
     bewaar(); sluitPaneel(); teken();
   };
-  const r = el('div', 'et-knpr'); r.appendChild(ken); r.appendChild(m); d.appendChild(r);
+  if (!isNaam(w.id)) { const r = el('div', 'et-knpr'); r.appendChild(ken); r.appendChild(m); d.appendChild(r); }
   if (zinDeel) zinDeel.appendChild(d); else p.insertBefore(d, p.firstChild);
 }
 
