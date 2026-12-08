@@ -72,8 +72,8 @@ const pad = () => { const k = kernStappen(); return [k[0], k[1], 2, 7, 4, 6, 5, 
 const naStap = i => { const k = kernStappen(); return k[k.indexOf(i) + 1]; };
 function naarStap(i) {
   Stem.stop(); Opname.stop();
-  if (i === 0 || i === 5 || S.stap === 0 || S.stap === 5) S.geklikt = new Set();
-  S.stap = i; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; S.schr = null; S.antwoord = null;
+  bewaarGeklikt();
+  S.stap = i; haalGeklikt(); S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; S.schr = null; S.antwoord = null;
   bewaar(); teken(); window.scrollTo(0, 0);
 }
 
@@ -169,7 +169,8 @@ function pak() {
        erbij van welke les en welke stap het was, zodat een onderbroken
        leesbeurt niet weg is als je de app sluit. Klopt het merkje niet met
        waar je bent, dan gaat het bij het openen alsnog weg. */
-    geklikt: [...S.geklikt], geklikVoor: S.boek + '-' + S.les + '-' + S.stap,
+    geklikt: [...S.geklikt], geklikVoor: S.geklikBij || plekNu(),
+    geklikMap: (bewaarGeklikt(), S.geklikMap || {}),
   };
 }
 function zet(r) {
@@ -190,13 +191,36 @@ function zet(r) {
   S.gramLes = gramLesMig(r.gramLes); S.uitstap = r.uitstap || null; S.gramStap = r.gramStap || 'uitleg'; S.laatst = r.laatst || 'les';
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
+  S.geklikMap = Object.assign({}, r.geklikMap || {});
+  if (S.geklikBij && S.geklikt.size && !S.geklikMap[S.geklikBij]) S.geklikMap[S.geklikBij] = [...S.geklikt];
   S.gewist = r.gewist || 0;
   S.vertaal = r.vertaal || {};
 }
 
 /* het aangetikte hoort bij één les en één stap; ergens anders is het niet geldig */
 function keurGeklikt() {
-  if (S.geklikBij !== S.boek + '-' + S.les + '-' + S.stap) S.geklikt = new Set();
+  /* v195: het aangetikte wordt per les en stap bewaard (S.geklikMap). Kom je
+     terug in dezelfde les en stap, dan staat wat je aantikte er weer. */
+  haalGeklikt();
+}
+const plekNu = () => S.boek + '-' + S.les + '-' + S.stap;
+function bewaarGeklikt() {
+  if (!S.geklikMap) S.geklikMap = {};
+  if (!S.geklikBij) return;
+  if (S.geklikt.size) S.geklikMap[S.geklikBij] = [...S.geklikt];
+  else delete S.geklikMap[S.geklikBij];
+  const k = Object.keys(S.geklikMap);            /* niet eindeloos laten groeien */
+  if (k.length > 40) k.slice(0, k.length - 40).forEach(x => delete S.geklikMap[x]);
+}
+function haalGeklikt() {
+  if (!S.geklikMap) S.geklikMap = {};
+  S.geklikBij = plekNu();
+  S.geklikt = new Set(S.geklikMap[S.geklikBij] || []);
+}
+/* elke keer dat er getekend wordt: hoort het aangetikte niet (meer) bij deze plek,
+   zet het dan weg en haal dat van de plek waar je nu bent */
+function volgGeklikt() {
+  if (S.geklikBij !== plekNu()) { bewaarGeklikt(); haalGeklikt(); }
 }
 
 function laad() {
@@ -278,6 +302,7 @@ function samenvoeg(a, b) {
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
     geklikt: nieuwste.geklikt || [], geklikVoor: nieuwste.geklikVoor || '',
+    geklikMap: nieuwste.geklikMap || {},
     bijgewerkt: Math.max(a.bijgewerkt || 0, b.bijgewerkt || 0),
     nummering: NUMMERING,
     gewist,
@@ -373,16 +398,16 @@ const Wolk = {
      bent gaat niet verloren. */
   binnen(op) {
     const boek = S.boek, les = S.les, stap = S.stap;
-    const eigen = S.geklikt.size ? [...S.geklikt] : null;
-    const eigenBij = S.geklikBij;
+    bewaarGeklikt();
+    const eigenMap = Object.assign({}, S.geklikMap || {});
     const ouder = (op.gewist || 0) < (S.gewist || 0);
     zet(samenvoeg(Opslag.lees(), op));
     S.boek = boek; S.les = les; S.stap = stap;
     /* een ander apparaat zette oude voortgang van vóór het wissen online:
        zet de gewiste stand er meteen weer overheen */
     if (ouder) this.plan();
-    if (eigen) { S.geklikt = new Set(eigen); S.geklikBij = eigenBij; }
-    else keurGeklikt();
+    S.geklikMap = Object.assign({}, S.geklikMap || {}, eigenMap);   /* wat je hier aantikte, gaat voor */
+    keurGeklikt();
     Opslag.schrijf(pak());
     teken();
     this.staat('aan', this.naam + ' — bijgewerkt');
@@ -592,8 +617,9 @@ async function gaNaar(boek, nr) {
   Stem.stop(); Opname.stop();
   S.scherm = 'les'; S.laatst = 'les'; S.uitstap = null; GZ = null;
   RT.stop = null; RT.van = null;
+  bewaarGeklikt();
   S.boek = boek; S.les = nr; S.stap = 0; S.zin = 0; S.open = 0; S.klaar = false;
-  S.geklikt = new Set(); S.vraag = null; S.antwoord = null;
+  S.geklikt = new Set(); S.geklikBij = ''; S.vraag = null; S.antwoord = null;
   for (const k in GRAM_KEUZE) delete GRAM_KEUZE[k];   /* bij elke les opnieuw de oudste 3 */
   document.getElementById('main').innerHTML =
     '<div class="blad"><div class="leeg">Bezig met laden…</div></div>';
@@ -603,6 +629,7 @@ async function gaNaar(boek, nr) {
     return;
   }
   S.stap = volgorde()[0];
+  haalGeklikt();
   bewaar(); teken(); window.scrollTo(0, 0);
 }
 
@@ -913,10 +940,6 @@ function tekenKop() {
     const b = el('button', 'stap' + (af ? ' klaar' : '') + (extra ? ' extra' : ''), `<i>${af ? '\u2713' : plek + 1}</i>${s.t}`);
     b.setAttribute('aria-current', i === S.stap);
     b.onclick = () => {
-      /* elke leesronde begint schoon: wat je vorige keer aantikte staat er niet meer */
-      if (i !== S.stap && (i === 0 || i === 5 || S.stap === 0 || S.stap === 5)) {
-        S.geklikt = new Set();
-      }
       /* een stap aanklikken brengt je terug uit Mijn woorden */
       Stem.stop(); Opname.stop();
       S.scherm = 'les';
@@ -2729,8 +2752,10 @@ function tekenSchrijven() {
     const a = el('div', 'acties');
     const n = el('button', 'knop', 'Klaar — naar de herhaling');
     n.onclick = () => {
-      S.geklikt = new Set(fout.flatMap(x => x.item.ids.filter(id => schrInhoud({ ids: [id] }))));
-      S.stap = 5; S.schr = null; teken(); window.scrollTo(0, 0);
+      bewaarGeklikt();
+      S.stap = 5; haalGeklikt();
+      fout.flatMap(x => x.item.ids.filter(id => schrInhoud({ ids: [id] }))).forEach(x => S.geklikt.add(x));
+      S.schr = null; teken(); window.scrollTo(0, 0);
     };
     const o = el('button', 'knop zacht', 'Nog een keer');
     o.onclick = () => { S.schr = null; teken(); window.scrollTo(0, 0); };
@@ -5567,6 +5592,7 @@ addEventListener('pagehide', bewaarPlek);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') bewaarPlek(); });
 
 function teken() {
+  volgGeklikt();
   normScherm();
   planPlek();
   tekenVoet();
@@ -6849,9 +6875,10 @@ function rtOpen(id) {
     Gram.open(Gram.LESSEN.indexOf(st.x), 'uitleg');
   } else {
     const i = st.n;
-    if (i === 0 || i === 5 || S.stap === 0 || S.stap === 5) S.geklikt = new Set();
+    bewaarGeklikt();
+    S.stap = i; haalGeklikt();
     /* wat je bij Schrijven fout had, staat in de herhaling al aangetikt */
-    if (i === 5 && RT.voorHerh) S.geklikt = RT.voorHerh;
+    if (i === 5 && RT.voorHerh) RT.voorHerh.forEach(x => S.geklikt.add(x));
     RT.voorHerh = null;
     S.stap = i; S.zin = 0; S.open = 0; S.klaar = false; S.lst = null; S.schr = null; S.antwoord = null;
     if (i === 2) { const B = bkHuidig(); B.extra = null; bkStart(-1); }
@@ -7183,7 +7210,7 @@ document.getElementById('btnWis').onclick = async () => {
       (Wolk.klaar ? '\n\nOok online, en dus op al je apparaten.' : ''))) return;
   localStorage.removeItem(Opslag.sleutel());
   S.gekend = new Set(); S.afgerond = new Set(); S.moeilijk = new Set();
-  S.gelezen = new Set(); S.geklikt = new Set(); S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
+  S.gelezen = new Set(); S.geklikt = new Set(); S.geklikMap = {}; S.geklikBij = ''; S.oefen = {}; S.score = {}; S.hints = {}; S.herh = {}; S.herhBron = {}; hhWeg();
   S.gram = {}; S.beheers = {}; S.rt = {}; RT.stop = null; S.gh = null; S.dagen = new Set(); S.laatst = 'les'; S.uitstap = null;
   S.ov = null; S.paren = null; S.flits = null; S.zb = null; S.vv = {};
   /* het moment van wissen bewaren: andere apparaten met oude voortgang zien
