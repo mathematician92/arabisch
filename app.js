@@ -157,6 +157,8 @@ function pak() {
     moeilijk: [...S.moeilijk], gelezen: [...S.gelezen], score: S.score,
     /* stap 6/7 (Schrijven, Luisteren) bewaren als Spreken: oudere versies kennen ze niet */
     boek: S.boek, les: S.les, stap: S.stap >= 6 ? 4 : S.stap, bijgewerkt: Date.now(), nummering: NUMMERING,
+    /* v196, alleen in de losse uitgave: waar je precies was, zodat een ander toestel daar verdergaat */
+    ...(window.QIRAA_EDITIE ? { ed: { laatst: edPlekNu() } } : {}),
     gewist: S.gewist || 0,      /* moment van 'Alles wissen' */
     vertaal: S.vertaal || {},   /* ingestuurde betere vertalingen */
     herh: S.herh || {}, herhBron: S.herhBron || {},   /* woorden herhalen */
@@ -192,6 +194,8 @@ function zet(r) {
   S.geklikt = new Set(r.geklikt || []);
   S.geklikBij = r.geklikVoor || '';
   S.geklikMap = Object.assign({}, r.geklikMap || {});
+  /* v196 (losse uitgave): de laatste plek van een ander toestel overnemen, als je hier niet midden in een les zit */
+  if (window.QIRAA_EDITIE && r.ed && r.ed.laatst && S.scherm !== 'les') S.edLaatst = r.ed.laatst;
   if (S.geklikBij && S.geklikt.size && !S.geklikMap[S.geklikBij]) S.geklikMap[S.geklikBij] = [...S.geklikt];
   S.gewist = r.gewist || 0;
   S.vertaal = r.vertaal || {};
@@ -300,6 +304,7 @@ function samenvoeg(a, b) {
     })(),
     gramLes: gramLesMig(nieuwste.gramLes), uitstap: nieuwste.uitstap || null, gramStap: nieuwste.gramStap, laatst: nieuwste.laatst,
     boek: nieuwste.boek, les: nieuwste.les, stap: nieuwste.stap,
+    ...(window.QIRAA_EDITIE ? { ed: nieuwste.ed || null } : {}),
     /* een halve leesbeurt is van één apparaat: die van het nieuwste telt */
     geklikt: nieuwste.geklikt || [], geklikVoor: nieuwste.geklikVoor || '',
     geklikMap: nieuwste.geklikMap || {},
@@ -318,12 +323,24 @@ function samenvoeg(a, b) {
    Eén document per persoon, op `voortgang/{uid}`. De app werkt zonder dit
    alles gewoon door: valt het netwerk weg, dan blijft localStorage de
    waarheid en gaat het bij de volgende keer alsnog omhoog. */
+/* v196: een losse uitgave (bijv. alleen Qaṣaṣ, in de Quran-app) zet in index.html
+   window.QIRAA_EDITIE = { naamSleutel, col, sub, subdoc, terug, terugTekst }.
+   Dan: geen naamkeuze, de naam komt van de Quran-app, de voortgang staat in
+   {col}/{naam}/{sub}/{subdoc} van het Firebase-project van die app. */
+const EDITIE = window.QIRAA_EDITIE || null;
 const Wolk = {
   klaar: false,       // ingelogd en verbonden
   auth: null, db: null, doc: null, naam: null,
   af: null,           // stopt het meeluisteren
   laatst: 0,          // tijdstip van het laatste bericht dat we verwerkt hebben
   tijd: null, bezig: false,
+
+  ref() {
+    if (!EDITIE) return this.db.collection('voortgang').doc(this.doc);
+    return EDITIE.sub
+      ? this.db.collection(EDITIE.col).doc(this.naam).collection(EDITIE.sub).doc(EDITIE.subdoc)
+      : this.db.collection(EDITIE.col).doc(this.doc);
+  },
 
   ingesteld() {
     return typeof firebase !== 'undefined' && window.FB_CONFIG &&
@@ -332,6 +349,8 @@ const Wolk = {
 
   staat(soort, tekst) {
     this.nu = { soort, tekst };
+    const eo = document.querySelector('.ed-opslag');      /* v196: losse uitgave */
+    if (eo) { eo.className = 'ed-opslag ' + soort; eo.lastChild.textContent = 'Opslag: ' + tekst; }
     const o = document.getElementById('insOpslag');
     if (o) { o.className = 'ins-opslag s-' + soort; o.lastChild.textContent = tekst; }
     const e = document.getElementById('wolkStaat');
@@ -359,7 +378,7 @@ const Wolk = {
     try {
       const data = pak();
       this.laatst = data.bijgewerkt;      /* zodat onze eigen schrijfbeurt niet terugkaatst */
-      await this.db.collection('voortgang').doc(this.doc).set(data);
+      await this.ref().set(data);
       this.staat('aan', this.naam + ' — bewaard');
     } catch (e) {
       this.staat('fout', 'niet opgeslagen (staat lokaal)');
@@ -368,7 +387,7 @@ const Wolk = {
   },
 
   async haal() {
-    const d = await this.db.collection('voortgang').doc(this.doc).get();
+    const d = await this.ref().get();
     return d.exists ? d.data() : {};
   },
 
@@ -379,7 +398,7 @@ const Wolk = {
   luister() {
     if (!this.db || !this.doc) return;
     if (this.af) { try { this.af(); } catch (e) { /* al los */ } this.af = null; }
-    this.af = this.db.collection('voortgang').doc(this.doc).onSnapshot(
+    this.af = this.ref().onSnapshot(
       moment => {
         /* onze eigen schrijfbeurt kaatst terug: die slaan we over */
         if (moment.metadata && moment.metadata.hasPendingWrites) return;
@@ -436,17 +455,28 @@ const Wolk = {
         if (S.lessen[samen.boek + '-' + samen.les]) { S.boek = samen.boek; S.les = samen.les; }
       }
       if (typeof samen.stap === 'number' && samen.stap >= 0 && samen.stap <= 5) S.stap = samen.stap;
+      /* v196 (losse uitgave): opent dit toestel op de lessenlijst, maar zat je ergens anders
+         midden in een les, ga dan daarheen, in dezelfde stap van de route */
+      /* v196 (losse uitgave): was je op een ander toestel later ergens anders, ga daar dan heen
+         (alleen vlak na het openen, zodat je niet midden in je werk wordt weggehaald) */
+      const ed = samen.ed, anders = EDITIE && ed && ed.laatst &&
+        JSON.stringify(ed.laatst) !== JSON.stringify(S.edLaatst || null);
+      if (anders) S.edLaatst = ed.laatst;
       keurGeklikt();
       teken();
+      if (anders && EDITIE.lijst && Date.now() - ED_START < 20000 && (S.scherm === 'boeken' || S.scherm === 'les')) await edNaarLaatst();
+      if (EDITIE) edKlaar();
       await this.duw();
       this.luister();
     } catch (e) {
       this.klaar = false;
       this.staat('fout', 'geen verbinding — alleen dit apparaat');
+      if (EDITIE) edKlaar();
     }
   },
 
   start() {
+    if (EDITIE) return this.startEditie();
     if (!this.ingesteld()) return false;
     try {
       firebase.initializeApp(window.FB_CONFIG);
@@ -468,6 +498,40 @@ const Wolk = {
       toonInlog();
     });
     /* bij het wegklikken nog even wegschrijven wat open staat */
+    addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && this.klaar) this.duw();
+    });
+    return true;
+  },
+
+  /* v196: losse uitgave: wie je bent weet de Quran-app al */
+  startEditie() {
+    const naam = localStorage.getItem(EDITIE.naamSleutel) || '';
+    if (!naam) {
+      Opslag.gebruiker = 'lokaal';
+      this.staat('fout', 'log eerst in in de Quran-app — nu alleen dit apparaat');
+      edKlaar();
+      return true;
+    }
+    localStorage.setItem(WIE, naam);
+    if (!this.ingesteld()) {
+      Opslag.gebruiker = naam.toLowerCase(); this.naam = naam; laad(); keurGeklikt(); teken();
+      this.staat('fout', naam + ' — alleen dit apparaat');
+      edKlaar();
+      return true;
+    }
+    try {
+      firebase.initializeApp(window.FB_CONFIG);
+      this.db = firebase.firestore();
+      this.auth = firebase.auth ? firebase.auth() : null;
+    } catch (e) { return false; }
+    /* anoniem aanmelden (alleen om de database te mogen gebruiken); wie je bent zegt de naam */
+    if (this.auth) {
+      this.auth.signInAnonymously()
+        .then(() => this.begin(naam))
+        .catch(() => { Opslag.gebruiker = naam.toLowerCase(); this.naam = naam; laad(); teken();
+                       this.staat('fout', 'geen verbinding — alleen dit apparaat'); edKlaar(); });
+    } else this.begin(naam);
     addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && this.klaar) this.duw();
     });
@@ -503,6 +567,139 @@ const Wolk = {
   },
 };
 
+/* ---------------- losse uitgave (v196) ----------------
+   Alleen actief met window.QIRAA_EDITIE; de gewone app merkt hier niets van. */
+const IN_FRAME = window.top !== window;
+const ED_START = Date.now();
+let edKlaarGedaan = false;
+function edKlaar() { if (edKlaarGedaan) return; edKlaarGedaan = true; opstartWeg(); }
+/* waar je het laatst was in een les: daar opent Arabisch steeds weer */
+async function edNaarLaatst() {
+  const L = S.edLaatst;
+  if (!L || L.les === undefined || L.les === null) return;
+  if (!lesLijst().some(x => x.nr === L.les)) return;
+  if (!S.lessen[S.boek + '-' + L.les]) { try { await laadLes(S.boek, L.les); } catch (e) { return; } }
+  bewaarGeklikt();
+  if (L.les !== S.les) { S.les = L.les; S.zin = 0; S.open = 0; S.klaar = false; S.vraag = null; S.antwoord = null; }
+  S.stap = typeof L.stap === 'number' ? L.stap : volgorde()[0];
+  S.scherm = 'les';
+  if (L.rtStop && String(L.rtStop).startsWith('g:') && rtStops().some(x => x.id === L.rtStop)) {
+    /* grammatica: de stop opnieuw openen en dan doorbladeren naar het deel en de kaart van toen */
+    haalGeklikt();
+    rtOpen(L.rtStop);
+    try {
+      if (L.gStap === 'vb' || L.gStap === 'oef') Gram.toon(L.gStap);
+      else for (let i = 0; i < (L.gKaart || 0); i++) Gram.verder();
+      if (typeof rtGramKnoppen === 'function') rtGramKnoppen();
+    } catch (e) { /* dan vanaf het begin van die grammatica */ }
+    window.scrollTo(0, 0);
+    return;
+  }
+  RT.stop = L.rtStop || null;
+  haalGeklikt();
+  teken(); window.scrollTo(0, 0);
+}
+/* de Quran-app laat weten dat Arabisch weer geopend wordt */
+if (EDITIE) addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.qiraa !== 'open') return;
+  if (S.scherm === 'boeken' || S.scherm === 'lijst') edNaarLaatst();
+});
+/* de plek van nu (in een les), anders de laatst bekende; altijd vers, ook vóór het tekenen */
+function edPlekNu() {
+  if (S.scherm === 'les' && typeof RT !== 'undefined') {
+    const p = { les: S.les, stap: S.stap, rtStop: RT.stop || null };
+    /* in een grammatica-stop: ook welk deel (uitleg/voorbeelden/oefenen) en welke kaart */
+    if (RT.stop && String(RT.stop).startsWith('g:') && typeof Gram !== 'undefined') {
+      p.gStap = Gram.stap();
+      try {
+        const k = [...Gram.host().shadowRoot.querySelectorAll('.kaart')];
+        p.gKaart = Math.max(0, k.findIndex(x => x.classList.contains('op')));
+      } catch (e) { p.gKaart = 0; }
+    }
+    S.edLaatst = p;
+  }
+  return S.edLaatst || null;
+}
+function edTeken() {
+  edPlekNu();
+  /* kruisje: terug naar de app waar deze uitgave in zit (alleen in een frame, op de lessenlijst) */
+  let x = document.getElementById('edSluit');
+  if (!x && IN_FRAME) {
+    x = el('button', 'ed-sluit', '&#10005;');
+    x.id = 'edSluit'; x.setAttribute('aria-label', 'Sluiten');
+    x.onclick = () => { Stem.stop(); Opname.stop(); bewaar(); window.parent.postMessage({ qiraa: 'sluit' }, '*'); };
+    document.body.appendChild(x);
+  }
+  if (x) x.hidden = S.scherm !== 'boeken';
+  /* lettergrootte naast de luidspreker, bij het lezen */
+  let z = document.getElementById('edZoom');
+  const lm = document.getElementById('btnLeesMob');
+  if (!z && lm) {
+    z = el('button', 'mob-lees ed-zoom', 'Aa');
+    z.id = 'edZoom'; z.setAttribute('aria-label', 'Tekstgrootte');
+    z.onclick = e => { e.stopPropagation(); edZoomPaneel(); };
+    lm.parentNode.insertBefore(z, lm.nextSibling);
+  }
+  const lezen = S.scherm === 'les' && (S.stap === 0 || S.stap === 5) && !(RT.stop && String(RT.stop).startsWith('g:'));
+  if (z) z.hidden = !lezen;
+  if (!lezen) { const pz = document.getElementById('edZoomPan'); if (pz) pz.remove(); }
+}
+function edZoomPaneel() {
+  let p = document.getElementById('edZoomPan');
+  if (p) { p.remove(); return; }
+  p = el('div', 'ed-zoompan');
+  p.id = 'edZoomPan';
+  const uit = el('button', null, 'A−'), in_ = el('button', null, 'A+'), pct = el('span');
+  const zet = () => { pct.textContent = inPrent() ? 'plaatje' : Math.round((S.zoom || 1) * 100) + '%';
+                      uit.disabled = document.getElementById('btnUit').disabled; in_.disabled = document.getElementById('btnIn').disabled; };
+  /* het opnieuw tekenen na de zoom kan het paneel weghalen: dan zetten we het terug */
+  const blijf = () => { if (!document.body.contains(p)) document.body.appendChild(p); };
+  uit.onclick = e => { e.stopPropagation(); document.getElementById('btnUit').click(); zet(); blijf(); setTimeout(blijf, 0); };
+  in_.onclick = e => { e.stopPropagation(); document.getElementById('btnIn').click(); zet(); blijf(); setTimeout(blijf, 0); };
+  p.appendChild(uit); p.appendChild(pct); p.appendChild(in_);
+  zet();
+  document.body.appendChild(p);
+  const dicht = ev => { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('click', dicht, true); } };
+  setTimeout(() => document.addEventListener('click', dicht, true), 0);
+}
+/* een eigen vraagvenster (geen confirm(): dat werkt niet overal in een frame) */
+function edVraag(tekst, ja, nee, doe) {
+  const o = el('div', 'ed-vraag');
+  const d = el('div', 'ed-vraag-doos', `<p>${tekst}</p>`);
+  const r = el('div', 'ed-vraag-knoppen');
+  const n = el('button', 'knop zacht', esc(nee)), j = el('button', 'knop', esc(ja));
+  n.onclick = () => o.remove();
+  j.onclick = () => { o.remove(); doe(); };
+  r.appendChild(n); r.appendChild(j); d.appendChild(r); o.appendChild(d);
+  document.body.appendChild(o);
+}
+
+/* v197: in de Intro en de Voorbereiding van Qaṣaṣ: eerst uitleggen hoe je aantikt.
+   Eén keer per keer dat je Lezen of Nog eens lezen opent, niet bij elk hertekenen. */
+let TIK_LAATST = '', TIK_NU = '', TIK_GEPLAND = false;
+/* de tekst van Lezen / Nog eens lezen meldt zich hier tijdens het tekenen */
+function tikHier() { if (isIntro(S.les)) TIK_NU = S.les + '-' + S.stap; }
+function tikUitleg() {
+  TIK_GEPLAND = false;
+  const sleutel = TIK_NU;
+  if (sleutel === TIK_LAATST) return;
+  TIK_LAATST = sleutel;
+  if (!sleutel) return;
+  const tekst = S.stap === 0
+    ? '<b>Tik elk woord aan dat je niet meteen herkent.</b><br>Dacht je pas na het aantikken: o ja? Laat het dan aangetikt. Dat woord ken je nog niet goed genoeg.'
+    : '<b>Tik elk woord aan waarvan je nog steeds niet zeker weet wat het betekent.</b><br>Die woorden komen bij je moeilijke woorden.';
+  setTimeout(() => {
+    if (document.querySelector('.ed-vraag')) return;
+    const o = el('div', 'ed-vraag');
+    const d = el('div', 'ed-vraag-doos', `<p>${tekst}</p>`);
+    const rij = el('div', 'ed-vraag-knoppen');
+    const j = el('button', 'knop', 'Begrepen');
+    j.onclick = () => o.remove();
+    rij.appendChild(j); d.appendChild(rij); o.appendChild(d);
+    document.body.appendChild(o);
+  }, 250);
+}
+
 /* ---------------- naamkeuze ----------------
    Geen wachtwoorden: twee knoppen. De keuze blijft op dit apparaat staan,
    dus je doet dit één keer per telefoon, laptop of tablet. */
@@ -513,6 +710,7 @@ function sluitInlog() {
 }
 
 function toonInlog() {
+  if (EDITIE) return;            /* v196: in een losse uitgave kies je geen naam */
   if (document.getElementById('inlogScherm')) return;
   const mensen = window.FB_MENSEN || [];
   const nu = Wolk.naam;                 /* al iemand bezig? dan is dit wisselen */
@@ -595,6 +793,8 @@ function scoreVan() {
   return S.score[k];
 }
 const lem = id => S.lemmas[id];
+/* v197: een werkwoord toon je met verleden én tegenwoordige tijd (بَاعَ – يَبِيعُ) */
+const vormVan = e => e ? (e.cat === 'fil' && e.mudari && e.mudari !== e.lemma ? e.lemma + ' – ' + e.mudari : e.lemma) : '';
 /* v194: een eigennaam (اسم علم) is geen woord om te leren: hij telt nergens mee,
    komt niet in Overhoren of Herhalen en staat niet in de woordenlijst.
    In de tekst blijft hij aan te tikken, zodat je ziet wie het is. */
@@ -2506,7 +2706,21 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
       if (e.ev.id) p2.onclick = () => toonWoord([e.ev.id], null, null, null, null);
       meta.appendChild(p2);
     }
+    /* v197: bij een werkwoord meteen beide tijden, zoals enkelvoud en meervoud */
+    if (e.cat === 'fil' && e.mudari) {
+      meta.appendChild(el('span', 'pil', 'verleden tijd <span class="ar">' + esc(e.madi || e.lemma) + '</span>'));
+      meta.appendChild(el('span', 'pil', 'tegenwoordige tijd <span class="ar">' + esc(e.mudari) + '</span>'));
+    }
     if (meta.children.length) d.appendChild(meta);
+    /* v197: staat het werkwoord in de tekst in de tegenwoordige tijd (of de gebiedende wijs)? zeg dat erbij */
+    if (zin && wi != null && e.cat === 'fil' && e.tabel && zin.woorden[wi]) {
+      const kaalW = x => (x || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
+      const vorm = kaalW(zin.woorden[wi].w);
+      const zonder = x => x.replace(/[نا]$/, '');
+      const past = t => Object.values(e.tabel[t] || {}).some(v => { const k = kaalW(v); if (k && t !== 'الماضي' && zonder(k) === zonder(vorm)) return true; return k && (vorm === k || (vorm.length > k.length && /^(و|ف|ل|س|وس|فس|ول|فل)$/.test(vorm.slice(0, vorm.length - k.length)) && vorm.endsWith(k))); });
+      const naam = past('الماضي') ? null : past('المضارع') ? 'de tegenwoordige tijd' : past('الأمر') ? 'de gebiedende wijs' : null;
+      if (naam) d.appendChild(el('div', 'hier-mv', `In de tekst staat ${naam} <span class="ar">${esc(zin.woorden[wi].w)}</span>; de verleden tijd is <span class="ar">${esc(e.madi || e.lemma)}</span>.`));
+    }
     /* staat het woord in de tekst in het meervoud? dan zeggen we dat erbij */
     if (zin && wi != null && e.mv && zin.woorden[wi]) {
       const kaalT = s => (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/^ال/, '');
@@ -2590,7 +2804,7 @@ function toonScan(wb) {
     img.alt = 'Woordenboekpagina ' + p;
     img.loading = i < 2 ? 'eager' : 'lazy';
     img.onerror = () => {
-      vak.innerHTML = `<div class="scan-fout">Scan <code>${p}.jpg</code> ontbreekt in de map <code>page/</code>.</div>`;
+      vak.innerHTML = EDITIE ? '<div class="scan-fout">Deze bladzijde kon niet geladen worden. Heb je internet?</div>' : `<div class="scan-fout">Scan <code>${p}.jpg</code> ontbreekt in de map <code>page/</code>.</div>`;
     };
     /* rood streepje op de regel waar het lemma begint */
     if (i === 0 && wb.totaal > 1) {
@@ -2603,7 +2817,7 @@ function toonScan(wb) {
         beeld.scrollTop = Math.max(0, y);
       };
     }
-    img.src = 'page/' + p + '.jpg';
+    img.src = ((EDITIE && EDITIE.page) || 'page/') + p + '.jpg';
     vak.appendChild(img);
     beeld.appendChild(vak);
   });
@@ -3180,11 +3394,11 @@ function vraagVoor(id) {
   const st = standVan(sc, id);
   if (st >= 1) {
     return { id, e, soort: 'nl_ar', kop: 'Welk Arabisch woord betekent dit?',
-      tekst: e.nl, ar: false, optAr: true, goed: e.lemma,
-      opties: meng([e.lemma, ...afleiders(id, a => a.lemma, 3)]) };
+      tekst: e.nl, ar: false, optAr: true, goed: vormVan(e),
+      opties: meng([vormVan(e), ...afleiders(id, vormVan, 3)]) };
   }
   return { id, e, soort: 'ar_nl', kop: 'Wat betekent dit woord?',
-    tekst: e.lemma, ar: true, optAr: false, goed: e.nl,
+    tekst: vormVan(e), ar: true, optAr: false, goed: e.nl,
     opties: meng([e.nl, ...afleiders(id, a => a.nl, 3)]) };
 }
 
@@ -3555,8 +3769,8 @@ function bkVraag(o, it) {
   if (o.soort === 'ovh') {
     const e = lem(it.id);
     return it.r === 'a'
-      ? { kop: 'Wat betekent dit woord?', tekst: e.lemma, ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...afleiders(it.id, a => a.nl, 3)]), id: it.id }
-      : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: e.lemma, opties: meng([e.lemma, ...afleiders(it.id, a => a.lemma, 3)]), id: it.id };
+      ? { kop: 'Wat betekent dit woord?', tekst: vormVan(e), ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...afleiders(it.id, a => a.nl, 3)]), id: it.id }
+      : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: vormVan(e), opties: meng([vormVan(e), ...afleiders(it.id, vormVan, 3)]), id: it.id };
   }
   if (o.soort === 'gat') return gatVraag(it.id) || bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
   if (o.soort === 'ww') { const q = wwVraag(it.id); return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' }); }
@@ -3882,7 +4096,7 @@ function bkParen(blad, set) {
     for (const id of lijst) {
       const af = P.klaar.includes(id);
       const b = el('button', 'paar' + (kant === 'ar' ? ' ar' : '') + (af ? ' klaar' : '') +
-        (P.keus[kant] === id ? ' gekozen' : '') + (P.mis && P.mis[kant] === id ? ' mis' : ''), esc(kant === 'ar' ? lem(id).lemma : lem(id).nl));
+        (P.keus[kant] === id ? ' gekozen' : '') + (P.mis && P.mis[kant] === id ? ' mis' : ''), esc(kant === 'ar' ? vormVan(lem(id)) : lem(id).nl));
       b.disabled = af;
       b.onclick = () => {
         P.keus[kant] = P.keus[kant] === id ? null : id;
@@ -4228,7 +4442,7 @@ function tekenParen(blad) {
       const klaar = P.klaar.includes(id);
       const b = el('button', 'paar' + (kant === 'ar' ? ' ar' : '') + (klaar ? ' klaar' : '') +
         (P.keus[kant] === id ? ' gekozen' : '') + (P.mis && P.mis[kant] === id ? ' mis' : ''),
-        esc(kant === 'ar' ? lem(id).lemma : lem(id).nl));
+        esc(kant === 'ar' ? vormVan(lem(id)) : lem(id).nl));
       b.disabled = klaar;
       b.onclick = () => {
         P.keus[kant] = P.keus[kant] === id ? null : id;
@@ -4284,7 +4498,7 @@ function tekenFlits(blad) {
   }
   const id = F.stapel[0], e = lem(id);
   const kaart = el('button', 'flitskaart' + (F.om ? ' om' : ''));
-  kaart.innerHTML = `<div class="fk-woord ar">${esc(e.lemma)}</div>` + (F.om
+  kaart.innerHTML = `<div class="fk-woord ar">${esc(vormVan(e))}</div>` + (F.om
     ? `<div class="fk-bet">${esc(e.nl)}</div>` + (e.root ? `<div class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></div>` : '')
     : '<div class="fk-tik">tik om om te draaien</div>');
   kaart.onclick = () => { if (!F.om) { F.om = true; teken(); } };
@@ -4694,7 +4908,7 @@ function tekenMoeilijk() {
     for (const id of lijst) {
       const e = lem(id);
       const k = el('button', 'kaart');
-      k.innerHTML = `<div class="mid"><div class="woord">${esc(e.lemma)}</div>` +
+      k.innerHTML = `<div class="mid"><div class="woord">${esc(vormVan(e))}</div>` +
         `<div class="bet">${esc(e.nl)}</div></div>`;
       k.onclick = ev => { if (ev.target.closest('.info')) return;
         S.moeilijk.delete(id); S.gekend.add(id); bewaar(); teken(); };
@@ -4886,6 +5100,7 @@ function zwakVan(e) {
 function tekenIndex() {
   const wi = S.wi;
   const blad = el('div', 'blad wi-blad');
+
   /* v147: de titel staat al in de balk bovenaan */
 
   /* ---- welke woorden horen erbij ----
@@ -4916,6 +5131,8 @@ function tekenIndex() {
     const e = lem(id);
     /* bouwsteentjes horen hier net zomin thuis als in de voortgangsbalk */
     if (!e || isBouwsteen(id)) continue;
+    /* v196: losse uitgave: alleen woorden die in haar eigen lessen staan */
+    if (EDITIE && !(e.komt || []).length) continue;
     if (wi.boek !== 'alles' &&
         !(e.komt || []).some(s => s.slice(0, s.lastIndexOf('-')) === wi.boek)) continue;
     const k = sorteersleutel(e.lemma);
@@ -5343,8 +5560,8 @@ function hhAfleiders(id, waarde, n) {
 function hhVraag(it) {
   const e = lem(it.id);
   return it.r === 'a'
-    ? { kop: 'Wat betekent dit woord?', tekst: e.lemma, ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...hhAfleiders(it.id, a => a.nl, 3)]) }
-    : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: e.lemma, opties: meng([e.lemma, ...hhAfleiders(it.id, a => a.lemma, 3)]) };
+    ? { kop: 'Wat betekent dit woord?', tekst: vormVan(e), ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...hhAfleiders(it.id, a => a.nl, 3)]) }
+    : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: vormVan(e), opties: meng([vormVan(e), ...hhAfleiders(it.id, vormVan, 3)]) };
 }
 function hhWanneer(d) {
   return d <= 1 ? 'morgen' : d < 7 ? 'over ' + d + ' dagen' : d === 7 ? 'over 1 week' : d === 14 ? 'over 2 weken'
@@ -5566,6 +5783,7 @@ function bewaarPlek() {
   const p = { boek: S.boek, les: S.les, stap: S.stap, scherm: S.scherm, reeks: S.reeks, hfd: S.hfd,
               wi: S.wi, y: Math.round(window.scrollY) };
   for (const v of PLEK_VELDEN) p[v] = S[v];
+  if (EDITIE) p.edLaatst = edPlekNu();   /* v196: de les en stop waar je het laatst was */
   try { localStorage.setItem(PLEK(), JSON.stringify(p)); } catch (e) { /* vol of geen opslag */ }
 }
 function planPlek() {
@@ -5592,8 +5810,11 @@ addEventListener('pagehide', bewaarPlek);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') bewaarPlek(); });
 
 function teken() {
+  TIK_NU = '';
+  if (!TIK_GEPLAND) { TIK_GEPLAND = true; queueMicrotask(tikUitleg); }
   volgGeklikt();
   normScherm();
+  if (EDITIE) edTeken();
   planPlek();
   tekenVoet();
   Lees.lijst = [];
@@ -5612,7 +5833,14 @@ function teken() {
   queueMicrotask(rtNaTeken);
 
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
-  if (S.scherm === 'lijst') { m.appendChild(tekenIndex()); return; }
+  if (S.scherm === 'lijst') {
+    if (EDITIE && EDITIE.lijst) {      /* v196: terug naar de lessenlijst */
+      const t = el('button', 'ed-terug', '\u2190 Lessen');
+      t.onclick = () => { S.scherm = 'boeken'; teken(); window.scrollTo(0, 0); };
+      m.appendChild(t);
+    }
+    m.appendChild(tekenIndex()); return;
+  }
   if (S.scherm === 'herhaal') { m.appendChild(tekenHerhaal()); return; }
   if (S.scherm === 'gramherh') { m.appendChild(tekenGramHerh()); return; }
   if (S.scherm === 'vandaag') { m.appendChild(tekenVandaag()); return; }
@@ -5631,6 +5859,7 @@ function teken() {
 
   /* ---- stap 1: lezen en aanklikken ---- */
   if (S.stap === 0) {
+    tikHier();
     const blad = tekenTekst(L.zinnen, lesKern(L.titel),
 '', true);
     const telTekst = S.geklikt.size
@@ -5641,7 +5870,8 @@ function teken() {
         if (S.geklikt.has(id)) S.gekend.delete(id);
         else { S.gekend.add(id); S.moeilijk.delete(id); }
       }
-      S.gelezen.add(lesSleutel()); S.geklikt = new Set(); actief();
+      /* v197: het aangetikte blijft staan; kom je terug bij Lezen, dan zie je het nog */
+      S.gelezen.add(lesSleutel()); actief();
       if (inRoute()) { rtAf(); return; }
       S.stap = naStap(0);
       bewaar(); teken(); window.scrollTo(0, 0);
@@ -5752,6 +5982,7 @@ function teken() {
 
   /* ---- stap 6: nog eens lezen ---- */
   else if (S.stap === 5) {
+    tikHier();
     const blad = tekenTekst(L.zinnen, lesKern(L.titel),
 '', true);
     const tel = el('div', 'balk-tekst');
@@ -5769,7 +6000,6 @@ function teken() {
         else { S.gekend.add(id); S.moeilijk.delete(id); }
       }
       S.afgerond.add(lesSleutel()); actief();
-      S.geklikt = new Set();
       const volg = volgendeLes();
       bewaar();
       if (inRoute()) { rtAf(); return; }
@@ -5805,7 +6035,7 @@ const TABS = [
   ['woorden', 'Woorden', '<path d="M4 6h16M4 12h16M4 18h10"/>'],
   ['instel', 'Instellingen', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
 ];
-const TITEL = { vandaag: 'Vandaag', boeken: 'Boeken', lijst: 'Woorden', tekst: 'Eigen tekst', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
+const TITEL = { vandaag: 'Vandaag', boeken: EDITIE && EDITIE.lijst ? (EDITIE.titel || 'Arabisch') : 'Boeken', lijst: 'Woorden', tekst: 'Eigen tekst', instel: 'Instellingen', herhaal: 'Woorden herhalen' };
 const tabVan = sc => sc === 'les' || sc === 'gram' ? 'les' : sc === 'lijst' ? 'woorden' : sc === 'herhaal' || sc === 'gramherh' ? 'vandaag' : sc;
 const TabY = {};
 const heeftGram = () => typeof Gram !== 'undefined';
@@ -5840,6 +6070,10 @@ function zetTitel(html) {
 }
 /* oude schermnamen: het overzicht van een boek of reeks is nu de tab Boeken */
 function normScherm() {
+  /* v196: losse uitgave met alleen de lessenlijst (in de Quran-app): geen Vandaag of Instellingen */
+  if (EDITIE && EDITIE.lijst && (S.scherm === 'vandaag' || S.scherm === 'instel' || S.scherm === 'reeks')) {
+    S.scherm = 'boeken'; S.boekTab = S.boek;
+  }
   /* v184: het tabblad Tekst is (voorlopig) weg */
   if (S.scherm === 'tekst') S.scherm = 'vandaag';
   if (S.scherm === 'boek') { S.boekTab = chipVan(S.boek); S.scherm = 'boeken'; }
@@ -6160,6 +6394,11 @@ function boekNaam(id) {
 }
 function tekenVandaag() {
   const f = el('div', 'vd');
+  if (EDITIE && EDITIE.terug && window.top === window) {   /* in de Quran-app zelf (iframe) niet nodig */   /* v196: terug naar de app waar deze uitgave in zit */
+    const t = el('a', 'vd-terug', '\u2190 ' + esc(EDITIE.terugTekst || 'Terug'));
+    t.href = EDITIE.terug;
+    f.appendChild(t);
+  }
   const naam = Wolk.naam || localStorage.getItem(WIE) || '';
   f.appendChild(el('h1', 'scherm-kop', "Assalamu'alaikum" + (naam ? ', ' + esc(naam) : '')));
   f.appendChild(el('p', 'scherm-sub', new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })));
@@ -6337,8 +6576,24 @@ function tekenPlank(kies) {
 }
 function tekenBoeken() {
   const f = el('div', 'boeken');
-  const t = plankKies();
-  f.appendChild(tekenPlank(t));
+  const t = EDITIE && EDITIE.lijst ? S.boek : plankKies();
+  if (EDITIE && EDITIE.lijst) {
+    /* v196: geen boekenplank, wel de woordenlijst bovenaan */
+    const n = [...S.gekend].filter(id => !isBouwsteen(id)).length;
+    const w = el('button', 'ed-woorden', `<span class="ed-w-t">Woordenlijst</span><span class="ed-w-s">${n ? n + ' woorden gekend' : 'alle woorden'}</span><span class="ed-w-p">›</span>`);
+    w.onclick = () => { S.scherm = 'lijst'; teken(); window.scrollTo(0, 0); };
+    const rij = el('div', 'ed-rij');
+    rij.appendChild(w);
+    /* Woorden herhalen: alleen als er vandaag woorden klaarstaan */
+    hhMoeilijk();
+    const hh = hhTeDoen();
+    if (hh) {
+      const h = el('button', 'ed-woorden ed-herh', `<span class="ed-w-t">Herhalen</span><span class="ed-w-s">${hh} ${hh === 1 ? 'woord' : 'woorden'} vandaag</span><span class="ed-w-p">›</span>`);
+      h.onclick = () => { Stem.stop(); Opname.stop(); S.scherm = 'herhaal'; teken(); window.scrollTo(0, 0); };
+      rij.appendChild(h);
+    }
+    f.appendChild(rij);
+  } else f.appendChild(tekenPlank(t));
   if (t === 'gram') { f.appendChild(gramLijst()); return f; }
   const b = S.index.boeken.find(x => x.id === t) || {};
   const blad = el('div', 'blad overzicht plank-boek');
@@ -6349,6 +6604,10 @@ function tekenBoeken() {
     (b.titel ? `<span class="ar">${esc(b.titel)}</span>` : '')));
   overzichtVanBoek(blad, t, 'geen');
   f.appendChild(blad);
+  if (EDITIE && EDITIE.lijst && Wolk.nu) {
+    f.appendChild(el('div', 'ed-opslag ' + esc(Wolk.nu.soort || ''), '<i></i>Opslag: ' + esc(Wolk.nu.tekst || '')));
+    if (EDITIE.versie) f.appendChild(el('div', 'ed-versie', 'versie ' + esc(EDITIE.versie)));
+  }
   return f;
 }
 
@@ -6809,7 +7068,10 @@ if (heeftGram()) {
     vink(nr, id) { const g = S.gram[nr] || (S.gram[nr] = {}); if (!g[id[0]]) { g[id[0]] = 1; bewaar(); } if (S.scherm === 'gram') tekenKop(); },
     klaar(nr, st) { const g = S.gram[nr] || (S.gram[nr] = {}); g.o = 1; g.st = Math.max(g.st || 0, st); actief(); bewaar(); },
     antwoord(id, vi, g) { if (id != null && vi != null) { bhLog(id, vi, g); bewaar(); } actief(); },
-    wijzig() { if (inRoute() && RT.stop && RT.stop.startsWith('g:')) rtGramKnoppen(); },
+    wijzig() {
+      if (inRoute() && RT.stop && RT.stop.startsWith('g:')) rtGramKnoppen();
+      if (EDITIE && RT.stop && RT.stop.startsWith('g:')) { planPlek(); bewaar(); }   /* v196 */
+    },
     volgende(i) { openGram(i); },
     eind(knoppen, volg) {
       if (!inUitstap()) return;
@@ -7115,6 +7377,11 @@ function rtOnderZet() {
   t.onclick = () => tf && tf();
   const ov = el('button', 'rt-over', 'Overslaan →');
   ov.onclick = () => (RT.over || rtAf)();
+  /* v196 (losse uitgave): bij Lezen eerst waarschuwen, want alleen 'Klaar met lezen' werkt je woordenlijst bij */
+  if (EDITIE && S.scherm === 'les' && (S.stap === 0 || S.stap === 5) && RT.stop && RT.stop.startsWith('s:')) {
+    ov.onclick = () => edVraag('Je woordenlijst wordt alleen bijgewerkt als je op <b>Klaar met lezen</b> tikt. Toch overslaan?',
+      'Toch overslaan', 'Terug naar de tekst', () => (RT.over || rtAf)());
+  }
   r.appendChild(t); r.appendChild(ov);
   o.appendChild(r);
 }
@@ -7280,6 +7547,8 @@ function opstartWeg() {
     laad();
     const r = Opslag.lees();
     if (r.boek && S.index.boeken.some(b => b.id === r.boek)) S.boek = r.boek;
+    /* v196: staat het standaardboek niet in deze uitgave, neem dan het eerste */
+    if (!S.index.boeken.some(b => b.id === S.boek) && S.index.boeken.length) S.boek = S.index.boeken[0].id;
     const eerste = lesLijst()[0];
     const start = (r.les && lesLijst().some(l => l.nr === r.les)) ? r.les : (eerste || {}).nr;
     if (!window.__DATA__) await laadLes(S.boek, start);
@@ -7292,9 +7561,20 @@ function opstartWeg() {
     /* v144: de app opent altijd op Vandaag; de plek in de les blijft bewaard */
     S.lesY = S.scherm === 'les' ? y : 0;
     S.scherm = 'vandaag';
+    if (EDITIE && EDITIE.lijst) {
+      document.body.classList.add('editie-lijst');
+      /* v196: zat je midden in een les, dan kom je daar terug; anders de lessenlijst */
+      let was = null;
+      try { was = JSON.parse(localStorage.getItem(PLEK()) || 'null') || {}; } catch (e) { was = {}; }
+      if (was.edLaatst) S.edLaatst = was.edLaatst;
+      S.scherm = 'boeken'; S.boekTab = S.boek; S.lesY = 0;
+      setTimeout(edNaarLaatst, 0);      /* meteen door naar waar je het laatst was */
+    }
     pasWeergaveToe();
     teken();
-    opstartWeg();
+    /* v196 (losse uitgave): het openingsscherm blijft staan tot de online plek binnen is
+       (hooguit 4 seconden), zodat je niet eerst de lessenlijst ziet en dan pas je les */
+    if (EDITIE && EDITIE.lijst) setTimeout(edKlaar, 4000); else opstartWeg();
     Opname.laadLijst();
     Titels.laad();
     if (false) {

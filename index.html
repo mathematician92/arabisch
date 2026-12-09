@@ -887,6 +887,39 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .ov-boek{font-size:17px;font-weight:600;margin:34px 0 10px;padding-top:14px;border-top:2px solid var(--line);
   display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .ov-titel.nl.naam{font-size:13.5px;font-weight:600;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;display:block}
+.editie-lijst .tabbalk{display:none}
+body.editie-lijst{padding-bottom:0}
+@media(min-width:900px){body.editie-lijst{padding-left:0}}
+.ed-woorden{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:14px 16px;border-radius:14px;
+  background:var(--card);border:1px solid var(--line);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.ed-opslag{display:flex;align-items:center;gap:8px;margin:14px 6px 24px;font-size:12.5px;color:var(--ink-2)}
+.ed-opslag i{width:8px;height:8px;border-radius:50%;background:#9AA3AD}
+.ed-opslag.aan i{background:#2E9E5B}.ed-opslag.fout i{background:#D9822B}.ed-opslag.bezig i{background:#C9A43A}
+.ed-versie{margin:-18px 6px 24px 22px;font-size:11px;color:var(--ink-2);opacity:.6}
+.ed-sluit{position:fixed;z-index:60;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.ed-sluit[hidden]{display:none}
+.ed-zoom{font:700 15px 'IBM Plex Sans',system-ui,sans-serif}
+.ed-zoompan{position:fixed;z-index:61;top:calc(62px + env(safe-area-inset-top));right:12px;display:flex;align-items:center;gap:6px;padding:8px;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.ed-zoompan button{min-width:46px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg,#fff);font:700 16px 'IBM Plex Sans',system-ui,sans-serif;color:inherit}
+.ed-zoompan button:disabled{opacity:.35}
+.ed-zoompan span{min-width:58px;text-align:center;font:600 14px 'IBM Plex Sans',system-ui,sans-serif}
+.ed-vraag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.ed-vraag-doos{background:var(--card);border-radius:18px;padding:20px;max-width:360px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.ed-vraag-doos p{margin:0 0 16px;font-size:15.5px;line-height:1.45}
+.ed-vraag-knoppen{display:flex;flex-direction:column;gap:8px}
+.ed-rij{display:flex;gap:10px;margin:0 0 12px}
+.ed-rij .ed-woorden{margin:0;flex:1 1 0;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:12px 14px}
+.ed-rij .ed-w-t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-rij .ed-w-p{grid-row:1;grid-column:2;font-size:20px}
+.ed-rij .ed-w-s{grid-column:1/-1;font-size:12.5px}
+.ed-herh{border-color:color-mix(in srgb,#C08A2E 45%,var(--line));background:color-mix(in srgb,#C08A2E 8%,var(--card))}
+.ed-w-t{font-weight:700;font-size:16px}
+.ed-w-s{flex:1;font-size:13px;color:var(--ink-2)}
+.ed-w-p{font-size:22px;color:var(--ink-2)}
+.ed-terug{display:inline-block;margin:14px 16px 4px;padding:0;background:none;border:0;font:600 14px 'IBM Plex Sans',system-ui,sans-serif;color:var(--rubric);cursor:pointer}
+.vd-terug{display:inline-block;margin:0 0 10px;font-weight:600;font-size:14px;color:rgba(255,255,255,.85);text-decoration:none}
 .hadith-nr{display:table;direction:ltr;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:600;line-height:1.6;color:var(--ink-2);background:var(--card,#fff);border:1px solid var(--line);border-radius:999px;padding:0 9px;margin:10px 0 2px}
 .ov-boekuitleg{font-size:13.5px;color:var(--ink-2);margin:-2px 0 10px;line-height:1.45}
 .ov-boek .ar,.ov-reeks-ar{font-family:'Scheherazade New',serif;font-weight:400;font-size:1.25em;color:var(--ink-2);direction:rtl}
