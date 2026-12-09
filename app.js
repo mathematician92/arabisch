@@ -670,7 +670,12 @@ function edZoomPaneel() {
   p.appendChild(uit); p.appendChild(pct); p.appendChild(in_);
   zet();
   document.body.appendChild(p);
-  const dicht = ev => { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('click', dicht, true); } };
+  /* v199: weer op Aa tikken, of ergens anders: dicht. Een tik op Aa doet dan verder niets, anders ging hij meteen weer open */
+  const dicht = ev => {
+    if (p.contains(ev.target)) return;
+    p.remove(); document.removeEventListener('click', dicht, true);
+    if (ev.target.closest && ev.target.closest('#edZoom')) { ev.stopPropagation(); ev.preventDefault(); }
+  };
   setTimeout(() => document.addEventListener('click', dicht, true), 0);
 }
 /* v198: de eerste keer in de woordenlijst: kort wat je daar ziet */
@@ -1249,7 +1254,7 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
     blad.appendChild(blok);
   }
   for (const L of lessen) {
-    if (introLessen.length && isIntro(L.nr, boekId)) continue;   /* v198: staan in 'Begin hier', of zijn klaar */
+    if (EDITIE && introLessen.length && isIntro(L.nr, boekId)) continue;   /* v198: staan in 'Begin hier', of zijn klaar (alleen losse uitgave) */
     const h = hoofdstukVan(L.nr, boekId);
     if (!rooster || h !== lopend) {
       lopend = h;
@@ -1290,7 +1295,7 @@ function introKlaar(boekId, nr) {
 /* zijn de lessen van dit boek nog dicht? Alleen bij Qaṣaṣ, en niet als je
    al ergens anders in het boek bezig bent geweest */
 function introDicht(boekId) {
-  if (boekId !== 'qasas' || !S.index) return false;
+  if (!EDITIE || boekId !== 'qasas' || !S.index) return false;   /* v201: alleen in de losse uitgave */
   const boek = S.index.boeken.find(b => b.id === boekId);
   const intro = boek ? boek.lessen.filter(L => isIntro(L.nr, boekId)) : [];
   if (!intro.length || intro.every(L => introKlaar(boekId, L.nr))) return false;
@@ -1366,6 +1371,23 @@ function wisselMenu(soort) {
 /* De kop is sticky en valt op een smal scherm over meerdere regels. De
    voorleesbalk moet er precies onder blijven hangen, dus de hoogte wordt
    opgemeten in plaats van geraden. */
+/* v198: tot waar de tekst echt te zien is: boven de knoppen die vast onderin staan */
+function zichtOnder() {
+  let y = window.innerHeight;
+  for (const k of document.querySelectorAll('#rtOnder, .ed-terug.vast')) {
+    if (k.hidden || !k.offsetHeight) continue;
+    const r = k.getBoundingClientRect();
+    if (r.top > 0 && r.top < y) y = r.top;
+  }
+  return y;
+}
+/* een stuk tekst in beeld houden: schuift het onder de knoppen, dan omhoog naar een derde van het scherm */
+function houdInBeeld(x) {
+  const r = x.getBoundingClientRect(), top = kopHoogte(), onder = zichtOnder();
+  if (r.top < top + 10 || r.bottom > onder - 20) {
+    window.scrollBy({ top: r.top - top - (onder - top) / 3, behavior: 'smooth' });
+  }
+}
 function kopHoogte() {
   const h = document.querySelector('header');
   return h && h.offsetHeight ? h.offsetHeight : 58;
@@ -1923,7 +1945,7 @@ function tekenTekst(zinnen, titel, sub, markeer, nieuwSet) {
       const z = t.querySelector('.zin[data-zin="' + ctl.plek + '"]');
       if (z) {
         z.classList.add('klinkt');
-        if (z.scrollIntoView) z.scrollIntoView({ block: 'nearest' });
+        houdInBeeld(z);
       }
     };
     const merk = i => { if (i >= 0) toon(i); };
@@ -2375,10 +2397,7 @@ const Opname = {
     if (!x) return;
     x.classList.add('klinkt-nu');
     /* meeschuiven als het woord uit beeld raakt */
-    const r = x.getBoundingClientRect(), top = kopHoogte();
-    if (r.top < top + 10 || r.bottom > window.innerHeight - 30) {
-      window.scrollBy({ top: r.top - top - window.innerHeight / 3, behavior: 'smooth' });
-    }
+    houdInBeeld(x);
   },
   lus() {
     if (!this.bezig || !this.au) return;
@@ -7428,7 +7447,7 @@ function rtKopZet() {
   document.body.classList.toggle('rt-aan', aan);
   document.body.classList.toggle('rt-in', inRoute());
   if (x) x.hidden = !inRoute();
-  if (ls) ls.hidden = !aan || inRoute();
+  if (ls) ls.hidden = !aan || inRoute() || !!EDITIE;   /* v198: in de losse uitgave staat 'Alle lessen' onderin */
   if (balk) balk.hidden = !inRoute();
   if (mt && !aan) mt.classList.remove('rt2');
   if (!aan || !mt) return;
@@ -7462,6 +7481,16 @@ function rtOnderZet() {
       ? `Verder<small>Stop ${nu + 1} van ${stops.length} · ${esc(stops[nu].naam)}${stops[nu].soort === 'gram' ? ': ' + arSpan(esc(stops[nu].sub)) : ''}</small>`
       : (volg ? 'Naar de volgende les' : 'Terug naar de lessen'));
     b.onclick = () => nu >= 0 ? rtOpen(stops[nu].id) : volg ? gaNaar(S.boek, volg.nr) : rtNaarLessen();
+    /* v198 (losse uitgave): les klaar? dan 'Alle lessen' en 'Naar de volgende les' naast elkaar */
+    if (EDITIE && nu < 0 && volg) {
+      const r = el('div', 'rt-sec rt-naast');
+      const t = el('button', 'rt-terug', '← Alle lessen');
+      t.onclick = () => rtNaarLessen();
+      b.innerHTML = 'Volgende les →';
+      r.appendChild(t); r.appendChild(b);
+      o.appendChild(r);
+      return;
+    }
     o.appendChild(b);
     /* v198 (losse uitgave): vanaf de kaart terug naar alle lessen, of door naar de volgende les */
     if (EDITIE) {
@@ -7516,6 +7545,13 @@ function pasWeergaveToe() {
    prentenboek gaat A+ zoals altijd van 0,75 tot 1,6 keer. */
 const PRENT_PX = [17, 19, 21, 23, 25];
 const prentStap = () => Math.max(0, Math.min(PRENT_PX.length - 1, WI.prentStap == null ? 2 : WI.prentStap));
+/* v199: vaste standen, zodat je altijd weer precies op 100% uitkomt */
+const ZOOM_STANDEN = [0.75, 0.85, 1, 1.15, 1.3, 1.45, 1.6];
+function zoomStap(r) {
+  const z = S.zoom || 1;
+  if (r > 0) return ZOOM_STANDEN.find(x => x > z + 0.001) || 1.6;
+  return [...ZOOM_STANDEN].reverse().find(x => x < z - 0.001) || 0.75;
+}
 const inPrent = () => document.body.classList.contains('prent-vol');
 function zoomKnop() {
   const i = document.getElementById('btnIn'), u = document.getElementById('btnUit');
@@ -7548,9 +7584,9 @@ try {
 } catch (e) { /* eerste keer */ }
 
 document.getElementById('btnIn').onclick =
-  () => inPrent() ? prentGrootte(1) : stelWeergaveIn('zoom', Math.min(1.6, Math.round(((S.zoom || 1) + 0.15) * 100) / 100));
+  () => inPrent() ? prentGrootte(1) : stelWeergaveIn('zoom', zoomStap(1));
 document.getElementById('btnUit').onclick =
-  () => inPrent() ? prentGrootte(-1) : stelWeergaveIn('zoom', Math.max(0.75, Math.round(((S.zoom || 1) - 0.15) * 100) / 100));
+  () => inPrent() ? prentGrootte(-1) : stelWeergaveIn('zoom', zoomStap(-1));
 document.getElementById('btnDonker').onclick = () => stelWeergaveIn('donker', !S.donker);
 pasWeergaveToe();
 
