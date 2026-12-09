@@ -905,6 +905,30 @@ body.editie-lijst{padding-bottom:0}
 .ed-zoompan button{min-width:46px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg,#fff);font:700 16px 'IBM Plex Sans',system-ui,sans-serif;color:inherit}
 .ed-zoompan button:disabled{opacity:.35}
 .ed-zoompan span{min-width:58px;text-align:center;font:600 14px 'IBM Plex Sans',system-ui,sans-serif}
+.ov-start{margin:6px 0 18px;padding:16px;border-radius:18px;background:color-mix(in srgb,var(--bk,#17969C) 10%,var(--card));border:2px solid var(--bk,#17969C)}
+.ov-start-kop{font-weight:800;font-size:19px;color:var(--bk,#17969C)}
+.ov-start-tekst{margin:4px 0 12px;font-size:14.5px;line-height:1.4}
+.ov-start-les{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border-radius:14px;border:1.5px solid var(--lijn,#ddd);background:var(--card);cursor:pointer;font:inherit;color:inherit}
+.ov-start-les.volgende{border-color:var(--bk,#17969C);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.ov-start-nr{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--bk,#17969C);color:#fff}
+.ov-start-les:not(.volgende):not(.af) .ov-start-nr{background:transparent;color:var(--bk,#17969C);border:2px solid var(--bk,#17969C)}
+.ov-start-les.af{opacity:.75}
+.ov-start-mid{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ov-start-naam{font-weight:700;font-size:16px}
+.ov-start-ar{font-size:19px;direction:rtl;text-align:left}
+.ov-start-pil{flex:none;font-weight:700;font-size:14px;color:var(--bk,#17969C)}
+.ov-start-les.volgende .ov-start-pil{background:var(--bk,#17969C);color:#fff;padding:7px 12px;border-radius:999px}
+.ov-les.dicht{opacity:.45;filter:grayscale(1)}
+.ed-woordknop{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top));right:62px;height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font:600 14px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
+.ed-woordknop.los{right:12px}
+.ed-woordknop[hidden]{display:none}
+.ed-terug.vast{position:fixed;z-index:50;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;padding:15px;border-radius:14px;background:var(--rubric);color:#fff;font-size:16.5px;font-weight:700;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.editie-lijst .wi-blad{margin-bottom:90px}
+.editie-lijst .mob-boek,.editie-lijst .wi-boek{display:none!important}
+.wl-uitleg p{margin:0 0 10px}
+.wl-uitleg ul{margin:0 0 16px;padding-left:18px;line-height:1.5;font-size:15px}
+.wl-uitleg li{margin:4px 0}
+.wl-uitleg .ar{font-size:19px}
 .ed-vraag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .ed-vraag-doos{background:var(--card);border-radius:18px;padding:20px;max-width:360px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .ed-vraag-doos p{margin:0 0 16px;font-size:15.5px;line-height:1.45}
@@ -6210,7 +6234,18 @@ function edTeken() {
     x.onclick = () => { Stem.stop(); Opname.stop(); bewaar(); window.parent.postMessage({ qiraa: 'sluit' }, '*'); };
     document.body.appendChild(x);
   }
-  if (x) x.hidden = S.scherm !== 'boeken';
+  /* v198: ook op de kaart van een les (niet in een stop: daar staat links al een kruisje; de woordenlijst heeft de knop onderin) */
+  if (x) x.hidden = !(S.scherm === 'boeken' || (S.scherm === 'les' && RT.stop == null));
+  /* v198: de woordenlijst als knop bovenin, tussen 'Arabisch' en het kruisje */
+  let wl = document.getElementById('edWoordKnop');
+  if (!wl) {
+    wl = el('button', 'ed-woordknop' + (IN_FRAME ? '' : ' los'), 'Woordenlijst');
+    wl.id = 'edWoordKnop';
+    wl.onclick = () => { Stem.stop(); Opname.stop(); S.scherm = 'lijst'; teken(); window.scrollTo(0, 0); };
+    document.body.appendChild(wl);
+  }
+  wl.hidden = S.scherm !== 'boeken';
+  if (S.scherm === 'lijst') wlUitleg();
   /* lettergrootte naast de luidspreker, bij het lezen */
   let z = document.getElementById('edZoom');
   const lm = document.getElementById('btnLeesMob');
@@ -6241,6 +6276,25 @@ function edZoomPaneel() {
   document.body.appendChild(p);
   const dicht = ev => { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('click', dicht, true); } };
   setTimeout(() => document.addEventListener('click', dicht, true), 0);
+}
+/* v198: de eerste keer in de woordenlijst: kort wat je daar ziet */
+function wlUitleg() {
+  try { if (localStorage.getItem('qirat.wluitleg')) return; localStorage.setItem('qirat.wluitleg', '1'); } catch (e) { return; }
+  setTimeout(() => {
+    if (document.querySelector('.ed-vraag')) return;
+    const o = el('div', 'ed-vraag');
+    const d = el('div', 'ed-vraag-doos wl-uitleg',
+      '<p><b>De woordenlijst</b><br>Hier vind je alle woorden uit alle lessen terug. Je kunt filteren op woorden die je al kent (<b>Bekend</b>) of nog moeilijk vindt (<b>Moeilijk</b>), en op:</p>' +
+      '<ul>' +
+      '<li><span class="ar">اسم</span> <i>ism</i>: naamwoord (vader, huis)</li>' +
+      '<li><span class="ar">فعل</span> <i>fiʿl</i>: werkwoord (lezen, gaan)</li>' +
+      '<li><span class="ar">حرف</span> <i>ḥarf</i>: een woordje dat alleen samen met andere woorden iets betekent (in, en, niet)</li></ul>');
+    const rij = el('div', 'ed-vraag-knoppen');
+    const j = el('button', 'knop', 'Begrepen');
+    j.onclick = () => o.remove();
+    rij.appendChild(j); d.appendChild(rij); o.appendChild(d);
+    document.body.appendChild(o);
+  }, 300);
 }
 /* een eigen vraagvenster (geen confirm(): dat werkt niet overal in een frame) */
 function edVraag(tekst, ja, nee, doe) {
@@ -6777,7 +6831,29 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
   blad.appendChild(el('div', 'balk-tekst', `${nAf} van ${lessen.length} lessen afgerond` +
     (nGel ? ` · ${nGel} gelezen` : '')));
   let rooster = null, lopend;
+  /* v198: Qaṣaṣ: zolang Intro en Voorbereiding niet doorlopen zijn, staan ze als
+     'Begin hier' bovenaan en zijn de andere lessen grijs. Daarna verdwijnen ze. */
+  const introLessen = lessen.filter(L => isIntro(L.nr, boekId));
+  const startOpen = introDicht(boekId);
+  if (startOpen) {
+    const blok = el('div', 'ov-start');
+    blok.appendChild(el('div', 'ov-start-kop', 'Begin hier'));
+    blok.appendChild(el('p', 'ov-start-tekst', 'Doe eerst de Intro en de Voorbereiding. Daar leer je hoe een les werkt. Daarna gaan alle lessen open.'));
+    const eerste = introLessen.find(L => !introKlaar(boekId, L.nr));
+    introLessen.forEach((L, i) => {
+      const af = introKlaar(boekId, L.nr), volgende = L === eerste;
+      const b = el('button', 'ov-start-les' + (af ? ' af' : '') + (volgende ? ' volgende' : ''),
+        `<span class="ov-start-nr">${af ? '✓' : i + 1}</span>` +
+        `<span class="ov-start-mid"><span class="ov-start-naam">${esc(INTRO_NAAM[L.nr] || 'Intro')}</span>` +
+        `<span class="ov-start-ar ar">${esc(lesKern(L.titel) || L.titel)}</span></span>` +
+        `<span class="ov-start-pil">${af ? 'Klaar' : volgende ? 'Begin ›' : ''}</span>`);
+      b.onclick = () => { gaNaar(boekId, L.nr); window.scrollTo(0, 0); };
+      blok.appendChild(b);
+    });
+    blad.appendChild(blok);
+  }
   for (const L of lessen) {
+    if (introLessen.length && isIntro(L.nr, boekId)) continue;   /* v198: staan in 'Begin hier', of zijn klaar */
     const h = hoofdstukVan(L.nr, boekId);
     if (!rooster || h !== lopend) {
       lopend = h;
@@ -6791,7 +6867,7 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
     }
     const af = S.afgerond.has(sl(L.nr)), gel = S.gelezen.has(sl(L.nr));
     const nu = boekId === S.boek && L.nr === S.les;
-    const b = el('button', 'ov-les' + (af ? ' af' : gel ? ' gel' : '') + (nu ? ' nu' : ''));
+    const b = el('button', 'ov-les' + (af ? ' af' : gel ? ' gel' : '') + (nu && !startOpen ? ' nu' : '') + (startOpen ? ' dicht' : ''));
     const d = darsNr(L.titel), hk0 = hoofdstukVan(L.nr, boekId),
       kern0 = lesKern(L.titel) || L.titel, kern = hk0 && hk0.titel === kern0 ? '' : kern0;
     b.innerHTML = L.naam   /* v192: Kalīla — eigen Nederlandse naam per les */
@@ -6801,9 +6877,42 @@ function overzichtVanBoek(blad, boekId, kopNiveau) {
         `<span class="ov-titel">${esc(kern)}</span>`
       : `<span class="ov-titel nl">Les ${lesInHoofdstuk(L.nr, boekId)}</span>`;
     b.title = (af ? 'Afgerond' : gel ? 'Gelezen' : 'Nog niet begonnen');
-    b.onclick = () => { gaNaar(boekId, L.nr); window.scrollTo(0, 0); };
+    b.onclick = () => {
+      /* v198: nog niet aan de Intro begonnen? Eerst even vragen */
+      if (startOpen) return introEerst(boekId, introLessen.find(x => !introKlaar(boekId, x.nr)));
+      gaNaar(boekId, L.nr); window.scrollTo(0, 0);
+    };
     rooster.appendChild(b);
   }
+}
+/* een Intro-les is klaar als hij is afgerond, of doorlopen tot en met de
+   Herhaling (overslaan mag) */
+function introKlaar(boekId, nr) {
+  const k = boekId + '-' + nr;
+  return S.afgerond.has(k) || (S.rt[k] || []).includes('s:5');
+}
+/* zijn de lessen van dit boek nog dicht? Alleen bij Qaṣaṣ, en niet als je
+   al ergens anders in het boek bezig bent geweest */
+function introDicht(boekId) {
+  if (boekId !== 'qasas' || !S.index) return false;
+  const boek = S.index.boeken.find(b => b.id === boekId);
+  const intro = boek ? boek.lessen.filter(L => isIntro(L.nr, boekId)) : [];
+  if (!intro.length || intro.every(L => introKlaar(boekId, L.nr))) return false;
+  const elders = k => k.startsWith(boekId + '-') && !isIntro(parseFloat(k.slice(boekId.length + 1)), boekId);
+  if ([...S.afgerond, ...S.gelezen].some(elders)) return false;
+  if (Object.keys(S.rt || {}).some(k => elders(k) && (S.rt[k] || []).length)) return false;
+  return true;
+}
+function introEerst(boekId, intro) {
+  const naam = INTRO_NAAM[intro.nr] || 'Intro';
+  const o = el('div', 'ed-vraag');
+  const d = el('div', 'ed-vraag-doos', `<p><b>Begin met de ${esc(naam)}.</b><br>Daar leer je hoe een les werkt. Na de Intro en de Voorbereiding gaan alle lessen open.</p>`);
+  const rij = el('div', 'ed-vraag-knoppen');
+  const j = el('button', 'knop', 'Naar de ' + esc(naam));
+  j.onclick = () => { o.remove(); gaNaar(boekId, intro.nr); window.scrollTo(0, 0); };
+  rij.appendChild(j); d.appendChild(rij); o.appendChild(d);
+  o.onclick = ev => { if (ev.target === o) o.remove(); };
+  document.body.appendChild(o);
 }
 const OV_UITLEG = '<span><i class="ov-stip af"></i>afgerond</span><span><i class="ov-stip gel"></i>gelezen</span>' +
   '<span><i class="ov-stip"></i>nog niet</span>';
@@ -9193,7 +9302,11 @@ const BkGeluid = {
 function bkMaak() {
   const L = les(S.les), sc = scoreVan();
   let woorden = meng(ovhPool()), allesBekend = false;
+  /* v198: de Voorbereiding oefent alleen wat niet al in de Intro zat */
+  const isVoorb = isIntro(S.les) && S.les > 0;
+  if (isVoorb) { const intro = new Set(splitsLes(0).alle); woorden = woorden.filter(i => !intro.has(i)); }
   if (!woorden.length) { woorden = meng(lesWoorden()).slice(0, RONDE); allesBekend = true; }
+  if (isVoorb && allesBekend) { const intro = new Set(splitsLes(0).alle); const n = woorden.filter(i => !intro.has(i)); if (n.length) woorden = n; }
   const oef = [];
   const voeg = (soort, items, deel, delen) => { if (items.length) oef.push({ soort, id: soort + (deel ? deel : ''), deel, delen, items }); };
 
@@ -9256,6 +9369,21 @@ function bkMaak() {
   /* 8. vragen over het verhaal (alleen als ze voor deze les geschreven zijn) */
   if (L.vragen && L.vragen.length) voeg('verhaal', L.vragen.map((v, i) => ({ i })));
 
+  /* v198: Intro en Voorbereiding zijn makkelijk: veel korter oefenen.
+     Intro: paren, overhoren (één kant op als je alles al kende), drie zinnen begrijpen.
+     Voorbereiding: de paar nieuwe woorden twee kanten op, twee zinnen bouwen en twee begrijpen. */
+  if (isIntro(S.les)) {
+    const houd = isVoorb ? { ovh: 0, zb: 2, begrip: 2 } : { paren: 0, ovh: 0, begrip: 3 };
+    const kort = oef.filter(o => o.soort in houd).map(o => {
+      let items = o.items;
+      if (o.soort === 'begrip') items = items.filter(x => x.t === 'v');
+      /* alles al bekend (niets aangetikt)? dan is één kant op genoeg */
+      if (o.soort === 'ovh' && allesBekend) items = items.filter(x => x.r === 'a');
+      if (houd[o.soort]) items = items.slice(0, houd[o.soort]);
+      return Object.assign({}, o, { items });
+    }).filter(o => o.items.length);
+    oef.length = 0; oef.push(...kort);
+  }
   return { sleutel: bkSleutel(), woorden, allesBekend, oef, nu: -1, st: null, melding: null, luister: luisterKan() };
 }
 const bkSleutel = () => lesSleutel() + '|' + (S.gelezen.has(lesSleutel()) ? 1 : 0) + '|' + (scoreVan()['@b'] || 0);
@@ -11415,7 +11543,7 @@ function teken() {
   /* Mijn woorden staat naast de lessen, niet erin: geen les nodig */
   if (S.scherm === 'lijst') {
     if (EDITIE && EDITIE.lijst) {      /* v196: terug naar de lessenlijst */
-      const t = el('button', 'ed-terug', '\u2190 Lessen');
+      const t = el('button', 'ed-terug vast', '\u2190 Terug naar de lessen');
       t.onclick = () => { S.scherm = 'boeken'; teken(); window.scrollTo(0, 0); };
       m.appendChild(t);
     }
@@ -12159,11 +12287,8 @@ function tekenBoeken() {
   const t = EDITIE && EDITIE.lijst ? S.boek : plankKies();
   if (EDITIE && EDITIE.lijst) {
     /* v196: geen boekenplank, wel de woordenlijst bovenaan */
-    const n = [...S.gekend].filter(id => !isBouwsteen(id)).length;
-    const w = el('button', 'ed-woorden', `<span class="ed-w-t">Woordenlijst</span><span class="ed-w-s">${n ? n + ' woorden gekend' : 'alle woorden'}</span><span class="ed-w-p">›</span>`);
-    w.onclick = () => { S.scherm = 'lijst'; teken(); window.scrollTo(0, 0); };
+    /* v198: de woordenlijst staat nu als knop bovenin; hier alleen Herhalen */
     const rij = el('div', 'ed-rij');
-    rij.appendChild(w);
     /* Woorden herhalen: alleen als er vandaag woorden klaarstaan */
     hhMoeilijk();
     const hh = hhTeDoen();
@@ -12172,7 +12297,7 @@ function tekenBoeken() {
       h.onclick = () => { Stem.stop(); Opname.stop(); S.scherm = 'herhaal'; teken(); window.scrollTo(0, 0); };
       rij.appendChild(h);
     }
-    f.appendChild(rij);
+    if (rij.children.length) f.appendChild(rij);
   } else f.appendChild(tekenPlank(t));
   if (t === 'gram') { f.appendChild(gramLijst()); return f; }
   const b = S.index.boeken.find(x => x.id === t) || {};
@@ -12942,6 +13067,19 @@ function rtOnderZet() {
       : (volg ? 'Naar de volgende les' : 'Terug naar de lessen'));
     b.onclick = () => nu >= 0 ? rtOpen(stops[nu].id) : volg ? gaNaar(S.boek, volg.nr) : rtNaarLessen();
     o.appendChild(b);
+    /* v198 (losse uitgave): vanaf de kaart terug naar alle lessen, of door naar de volgende les */
+    if (EDITIE) {
+      const r = el('div', 'rt-sec');
+      const t = el('button', 'rt-terug', '← Alle lessen');
+      t.onclick = () => rtNaarLessen();
+      r.appendChild(t);
+      if (volg && nu >= 0) {
+        const v = el('button', 'rt-over', 'Volgende les →');
+        v.onclick = () => { gaNaar(S.boek, volg.nr); window.scrollTo(0, 0); };
+        r.appendChild(v);
+      }
+      o.appendChild(r);
+    }
     return;
   }
   const p = RT.prim || { t: 'Verder', f: rtAf };

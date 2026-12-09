@@ -905,6 +905,30 @@ body.editie-lijst{padding-bottom:0}
 .ed-zoompan button{min-width:46px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg,#fff);font:700 16px 'IBM Plex Sans',system-ui,sans-serif;color:inherit}
 .ed-zoompan button:disabled{opacity:.35}
 .ed-zoompan span{min-width:58px;text-align:center;font:600 14px 'IBM Plex Sans',system-ui,sans-serif}
+.ov-start{margin:6px 0 18px;padding:16px;border-radius:18px;background:color-mix(in srgb,var(--bk,#17969C) 10%,var(--card));border:2px solid var(--bk,#17969C)}
+.ov-start-kop{font-weight:800;font-size:19px;color:var(--bk,#17969C)}
+.ov-start-tekst{margin:4px 0 12px;font-size:14.5px;line-height:1.4}
+.ov-start-les{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border-radius:14px;border:1.5px solid var(--lijn,#ddd);background:var(--card);cursor:pointer;font:inherit;color:inherit}
+.ov-start-les.volgende{border-color:var(--bk,#17969C);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.ov-start-nr{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--bk,#17969C);color:#fff}
+.ov-start-les:not(.volgende):not(.af) .ov-start-nr{background:transparent;color:var(--bk,#17969C);border:2px solid var(--bk,#17969C)}
+.ov-start-les.af{opacity:.75}
+.ov-start-mid{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ov-start-naam{font-weight:700;font-size:16px}
+.ov-start-ar{font-size:19px;direction:rtl;text-align:left}
+.ov-start-pil{flex:none;font-weight:700;font-size:14px;color:var(--bk,#17969C)}
+.ov-start-les.volgende .ov-start-pil{background:var(--bk,#17969C);color:#fff;padding:7px 12px;border-radius:999px}
+.ov-les.dicht{opacity:.45;filter:grayscale(1)}
+.ed-woordknop{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top));right:62px;height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font:600 14px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
+.ed-woordknop.los{right:12px}
+.ed-woordknop[hidden]{display:none}
+.ed-terug.vast{position:fixed;z-index:50;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;padding:15px;border-radius:14px;background:var(--rubric);color:#fff;font-size:16.5px;font-weight:700;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.editie-lijst .wi-blad{margin-bottom:90px}
+.editie-lijst .mob-boek,.editie-lijst .wi-boek{display:none!important}
+.wl-uitleg p{margin:0 0 10px}
+.wl-uitleg ul{margin:0 0 16px;padding-left:18px;line-height:1.5;font-size:15px}
+.wl-uitleg li{margin:4px 0}
+.wl-uitleg .ar{font-size:19px}
 .ed-vraag{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .ed-vraag-doos{background:var(--card);border-radius:18px;padding:20px;max-width:360px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.3)}
 .ed-vraag-doos p{margin:0 0 16px;font-size:15.5px;line-height:1.45}
