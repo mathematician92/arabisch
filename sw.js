@@ -11,9 +11,9 @@
 
    VERSIE ophogen bij elke levering: dat ruimt de oude kast op.
 */
-const VERSIE = 'v201';
-const SCHIL = 'qiraa-schil-' + VERSIE;
-const SPUL = 'qiraa-spul-' + VERSIE;
+const VERSIE = 'ed-6efdb84f';
+const SCHIL = 'qirqasas-schil-' + VERSIE;
+const SPUL = 'qirqasas-spul-' + VERSIE;
 
 /* Wat er meteen bij het installeren mee moet, zodat de app ook offline
    opstart als je hem net hebt neergezet. Let op de verdeling: elk bestand
@@ -22,9 +22,8 @@ const SPUL = 'qiraa-spul-' + VERSIE;
 const SCHIL_VOORRAAD = [
   './',
   './index.html',
-  './app.js',
-  './grammatica.js',
-  './manifest.webmanifest',
+  './app.js?v=6efdb84f',
+  './grammatica.js?v=6efdb84f',
 ];
 const SPUL_VOORRAAD = [
   './icons/icoon-192.png',
@@ -32,10 +31,7 @@ const SPUL_VOORRAAD = [
   './icons/opstart.jpg',
   './icons/kopband.jpg',
   './icons/kameel.webp',
-  './icons/paard.webp',
-  './icons/vliegtuig.webp',
   './icons/qalam.webp',
-  './icons/leeuw.webp',
   './icons/route-woestijn.webp',
   './lettertype/UthmanicHafs1Ver18.woff2',
   './data/boeken.json',
@@ -58,7 +54,7 @@ self.addEventListener('activate', ev => {
   ev.waitUntil((async () => {
     const namen = await caches.keys();
     await Promise.all(namen
-      .filter(n => n.startsWith('qiraa-') && n !== SCHIL && n !== SPUL)
+      .filter(n => n.startsWith('qirqasas-') && n !== SCHIL && n !== SPUL)
       .map(n => caches.delete(n)));
     await self.clients.claim();
   })());
@@ -68,7 +64,7 @@ self.addEventListener('activate', ev => {
 async function netEerst(verzoek, kastnaam) {
   const kast = await caches.open(kastnaam);
   try {
-    const antwoord = await fetch(verzoek);
+    const antwoord = await fetch(verzoek.mode === 'navigate' ? verzoek.url : verzoek, { cache: 'no-cache' });
     if (antwoord && antwoord.ok) kast.put(verzoek, antwoord.clone());
     return antwoord;
   } catch (e) {

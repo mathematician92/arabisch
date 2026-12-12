@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>القراءة الراشدة — woordenschat</title>
+<title>Qaṣaṣ al-Anbiyāʾ — Arabisch leren</title>
 
 <!-- ============================================================
      INSTALLEREN OP DE TELEFOON OF TABLET (PWA)
      De kleur van de balk volgt de donkere modus.
      ============================================================ -->
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#033F37" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#05241F" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -921,6 +920,9 @@ body.editie-lijst{padding-bottom:0}
 .ov-les.dicht{opacity:.45;filter:grayscale(1)}
 .ed-woordknop{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top));right:62px;height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font:600 14px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
 .ed-woordknop.los{right:12px}
+.ed-wisknop{right:186px;background:#B3343C;border-color:#B3343C}
+.ed-wisknop.los,.ed-woordknop.los~.ed-wisknop{right:136px}
+.ed-wisknop[hidden]{display:none}
 .ed-woordknop[hidden]{display:none}
 .ed-terug.vast{position:fixed;z-index:50;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;padding:15px;border-radius:14px;background:var(--rubric);color:#fff;font-size:16.5px;font-weight:700;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .editie-lijst .wi-blad{margin-bottom:90px}
@@ -1988,23 +1990,32 @@ setTimeout(function () { var o = document.getElementById('opstart'); if (o) o.re
      ============================================================ -->
 <script>
 window.FB_CONFIG = {
-  apiKey:            "AIzaSyCqIZxEAND3yG365wnJO_316965lSU0oWQ",
-  authDomain:        "arabisch-lezen.firebaseapp.com",
-  projectId:         "arabisch-lezen",
-  storageBucket:     "arabisch-lezen.firebasestorage.app",
-  messagingSenderId: "994739500",
-  appId:             "1:994739500:web:23ad46912bd064082f1889"
+  apiKey: "AIzaSyDwbj_52Rz7r9U8DY47aWkkeLHJZ7DYe90",
+  authDomain: "daagse-quran.firebaseapp.com",
+  projectId: "daagse-quran",
+  storageBucket: "daagse-quran.firebasestorage.app",
+  messagingSenderId: "421741914485",
+  appId: "1:421741914485:web:38d74ae20e7e01d7754b3c"
 };
-/* Wie er op de naamknoppen komt te staan. Geen wachtwoorden: de naam
-   bepaalt alleen welk document in Firestore wordt gebruikt. */
-window.FB_MENSEN = ['Nafees', 'Saima', 'Haider', 'Aicha', 'Laila'];
+window.FB_MENSEN = [];
+/* losse uitgave in de Quran-app: zie maak_editie.py. Los van Qirāʾa: de
+   voortgang staat in het Firebase-project van de Quran-app,
+   test_users/{naam}/arabisch/qasas (naast de 'rondes' van die naam). */
+window.QIRAA_EDITIE = {
+  naamSleutel: 'quran_test_user',
+  col: 'test_users', sub: 'arabisch', subdoc: 'qasas',
+  lijst: true,   /* alleen de lessenlijst en de woordenlijst, geen Vandaag/Instellingen */
+  titel: 'Arabisch',
+  versie: '6efdb84f',
+  page: 'https://mathematician92.github.io/arabisch/page/',   /* woordenboekscans */
+  terug: '../', terugTekst: 'Terug naar de Quran-app'
+};
 </script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore-compat.js"></script>
 
-<script src="grammatica.js"></script>
-<script src="app.js"></script>
+<script src="grammatica.js?v=6efdb84f"></script>
+<script src="app.js?v=6efdb84f"></script>
 
 <script>
 /* De service worker draait alleen op een echte server. Vanaf een los bestand
