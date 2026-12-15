@@ -11,7 +11,7 @@
 
    VERSIE ophogen bij elke levering: dat ruimt de oude kast op.
 */
-const VERSIE = 'v202';
+const VERSIE = 'v203';
 const SCHIL = 'qiraa-schil-' + VERSIE;
 const SPUL = 'qiraa-spul-' + VERSIE;
 
@@ -40,6 +40,7 @@ const SPUL_VOORRAAD = [
   './lettertype/UthmanicHafs1Ver18.woff2',
   './data/boeken.json',
   './data/woorden.json',
+  './data/wb/index.js',   /* v203: woordenboek als tekst; de blokken komen als je ze opent */
 ];
 
 self.addEventListener('install', ev => {

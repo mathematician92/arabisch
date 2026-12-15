@@ -2874,8 +2874,10 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
       }
     }
 
-    if (e.root && S.woordenboek[e.root]) {
-      d.appendChild(woordenboekBlok(e));
+    /* v203: het woordenboek als tekst */
+    if (e.root) {
+      const wbd = woordenboekBlok(e, id);
+      if (wbd) d.appendChild(wbd);
     }
 
     p.appendChild(d);
@@ -2885,47 +2887,167 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
   document.getElementById('sluier').classList.add('aan');
 }
 
-function woordenboekBlok(e) {
-  const wb = S.woordenboek[e.root];
-  const d = el('div', 'deel');
-  const b = el('button', 'knop zacht wb-open', 'Open in woordenboek');
-  b.onclick = () => toonScan(wb);
-  d.appendChild(b);
+/* ---------------- woordenboek als tekst (v203) ----------------
+   In plaats van de scans: het woordenboek staat als tekst in data/wb/.
+   index.js koppelt stammen en lemma's aan een stamblok (en trefwoord), de
+   blokken staan per 100 in blok-NN.js. Het zijn scripts (geen JSON), zodat
+   het ook werkt in de losse woordenschat.html. Pas laden als het nodig is. */
+const WB = {
+  idx: null, wacht: null, blokken: new Map(), laden: new Map(), omgekeerd: null,
+  pad() { return (EDITIE && EDITIE.wb) || 'data/wb/'; },
+  script(naam) {
+    return new Promise((ok, mis) => {
+      const s = document.createElement('script');
+      s.src = this.pad() + naam;
+      s.onload = () => { s.remove(); ok(); };
+      s.onerror = () => { s.remove(); mis(new Error('niet geladen: ' + naam)); };
+      document.head.appendChild(s);
+    });
+  },
+  index() {
+    if (this.idx) return Promise.resolve(this.idx);
+    if (!this.wacht) this.wacht = this.script('index.js').then(() => {
+      if (!this.idx) throw new Error('geen index');
+      return this.idx;
+    }).catch(e => { this.wacht = null; throw e; });
+    return this.wacht;
+  },
+  async blok(n) {
+    const idx = await this.index();
+    const f = Math.floor(n / idx.n);
+    if (!this.blokken.has(f)) {
+      if (!this.laden.has(f)) this.laden.set(f, this.script('blok-' + String(f).padStart(2, '0') + '.js')
+        .finally(() => this.laden.delete(f)));
+      await this.laden.get(f);
+      if (!this.blokken.has(f)) throw new Error('blok ontbreekt');
+    }
+    return this.blokken.get(f)[n - f * idx.n];
+  },
+  /* de stam bij een blok, voor de kop van het scherm */
+  stamNaam(bi, b) {
+    if (!this.omgekeerd) {
+      this.omgekeerd = new Map();
+      for (const [r, n] of Object.entries(this.idx.stam)) if (!this.omgekeerd.has(n)) this.omgekeerd.set(n, r);
+    }
+    const r = this.omgekeerd.get(bi);
+    if (r) return (S.woordenboek && S.woordenboek[r] && S.woordenboek[r].wortel) || r;
+    return b.e[0].k.replace(/[ً-ْٰ]/g, '');
+  },
+};
+window.wbIndex = d => { WB.idx = d; };
+window.wbBlok = (f, lijst) => { WB.blokken.set(f, lijst); };
+
+const WB_SOORT = { 'zn.': 'zelfstandig nw.', 'ww.': 'werkwoord', 'bn.': 'bijvoeglijk nw.', 'bw.': 'bijwoord', 'part.': 'partikel',
+  'afk.': 'afkorting', 'voorz.': 'voorzetsel', 'voegw.': 'voegwoord', 'vnw.': 'voornaamwoord', 'telw.': 'telwoord',
+  'tussenw.': 'tussenwerpsel', 'lidw.': 'lidwoord' };
+
+/* tekst uit het woordenboek naar html: <ar>, <i>, <n> en 'zie …' */
+function wbTekst(x, zie, nummers) {
+  let h = x.replace(/(<i>\s*zie\s*<\/i>\s*)<ar>([^<]+)<\/ar>/g, (m, voor, a) => voor + '<bdi class="ar" dir="rtl">' +
+    a.split(/([,،]\s*)/).map(w => zie && zie[w.trim()] != null ? `<a class="wb-zie" data-b="${zie[w.trim()]}">${w}</a>` : w).join('') + '</bdi>');
+  h = h.replace(/<ar>([^<]*)<\/ar>/g, (m, a) => '<bdi class="ar" dir="rtl">' + a + '</bdi>');
+  const delen = h.split(/<n>(\d+)<\/n>/);
+  if (delen.length === 1) return h;
+  let uit = delen[0];
+  for (let i = 1; i < delen.length; i += 2)
+    uit += nummers === false ? ` <b class="nr-los">${delen[i]}</b> ${delen[i + 1]}`
+      : `<span class="wbt-bet"><b class="nr">${delen[i]}</b>${delen[i + 1]}</span>`;
+  return uit;
+}
+
+/* het stuk tussen de strepen: tegenwoordige tijd, maṣdar, meervoud … */
+function wbTussen(t) {
+  if (!t || !t.length) return '';
+  return '<div class="wbt-tussen">' + t.map(([l, v]) => v
+    ? `<span class="wbt-t"><span class="l">${wbTekst(l)}</span> ${wbTekst(v)}</span>`
+    : `<span class="wbt-t"><span class="l">${wbTekst(l)}</span></span>`).join('<span class="punt"> · </span>') + '</div>';
+}
+
+function wbKop(e) {
+  return `<span class="ar">${e.k}</span>` + (e.h ? `<sup class="wbt-hom">${e.h}</sup>` : '') +
+    (e.a ? `<span class="wbt-ook">ook <span class="ar">${e.a.join('، ')}</span></span>` : '');
+}
+
+/* het kleine vak in de woordpopup */
+function wbKortHtml(b, ii, stam) {
+  if (ii < 0) {
+    return `<span class="lbl">Woordenboek · stam <span class="ar">${esc(stam)}</span></span>` +
+      `<div class="wb-kort-t klein">Dit woord staat niet als eigen trefwoord in het woordenboek; je vindt het bij de woorden van deze stam.</div>`;
+  }
+  const e = b.e[ii];
+  return `<span class="lbl">Woordenboek · <span class="ar">${e.k}</span> · ${WB_SOORT[e.s] || e.s}</span>` +
+    wbTussen(e.t) + `<div class="wb-kort-t">${wbTekst(e.x, null, false)}</div>`;
+}
+
+function woordenboekBlok(e, id) {
+  const idx = WB.idx;
+  const k = idx && idx.lemma[id];
+  if (idx && !k) return null;              /* staat niet in het woordenboek */
+  const d = el('div', 'deel wb-deel');
+  const vak = el('div', 'wb-kort', '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Laden…</div>');
+  const knop = el('button', 'knop zacht wb-open', 'Meer in het woordenboek');
+  knop.disabled = true;
+  d.append(vak, knop);
+  (async () => {
+    const ix = await WB.index();
+    const kk = ix.lemma[id];
+    if (!kk) { d.remove(); return; }
+    const [bi, ii] = kk;
+    const b = await WB.blok(bi);
+    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b));
+    knop.disabled = false;
+    knop.onclick = () => toonWoordenboek(bi, ii);
+  })().catch(() => {
+    vak.innerHTML = '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
+  });
   return d;
 }
 
-function toonScan(wb) {
+/* het hele stamblok */
+async function toonWoordenboek(bi, ii, benaderd) {
   const ov = document.getElementById('scan');
   const beeld = document.getElementById('scanBeeld');
-  document.getElementById('scanTitel').innerHTML =
-    `<span class="ar">${esc(wb.wortel)}</span>`;
+  const titel = document.getElementById('scanTitel');
+  beeld.className = 'scan-beeld wbt';
+  beeld.innerHTML = '<div class="scan-fout">Laden…</div>';
+  ov.classList.add('aan');
+  let b;
+  try { b = await WB.blok(bi); } catch (err) {
+    beeld.innerHTML = '<div class="scan-fout">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
+    return;
+  }
+  titel.innerHTML = `Woordenboek · stam <span class="ar">${esc(WB.stamNaam(bi, b))}</span>`;
   beeld.innerHTML = '';
   beeld.scrollTop = 0;
-
-  wb.paginas.forEach((p, i) => {
-    const vak = el('div', 'scan-pagina');
-    const img = new Image();
-    img.alt = 'Woordenboekpagina ' + p;
-    img.loading = i < 2 ? 'eager' : 'lazy';
-    img.onerror = () => {
-      vak.innerHTML = EDITIE ? '<div class="scan-fout">Deze bladzijde kon niet geladen worden. Heb je internet?</div>' : `<div class="scan-fout">Scan <code>${p}.jpg</code> ontbreekt in de map <code>page/</code>.</div>`;
-    };
-    /* rood streepje op de regel waar het lemma begint */
-    if (i === 0 && wb.totaal > 1) {
-      img.onload = () => {
-        const merk = el('div', 'scan-merk');
-        merk.style.top = (100 * wb.regel / wb.totaal) + '%';
-        vak.appendChild(merk);
-        const y = vak.offsetTop + img.offsetHeight * (wb.regel / wb.totaal)
-                  - beeld.clientHeight * 0.18;
-        beeld.scrollTop = Math.max(0, y);
-      };
-    }
-    img.src = ((EDITIE && EDITIE.page) || 'page/') + p + '.jpg';
-    vak.appendChild(img);
-    beeld.appendChild(vak);
+  if (benaderd) beeld.appendChild(el('div', 'wbt-noot', 'Deze stam staat niet precies zo in het woordenboek. Dit is de plek waar hij zou staan; blader eventueel verder.'));
+  beeld.appendChild(el('div', 'wbt-stam', 'Alle woorden van deze stam'));
+  let doelEl = null;
+  b.e.forEach((e, i) => {
+    const d = el('div', 'wbt-item' + (i === ii ? ' doel' : ''),
+      `<div class="wbt-kop">${wbKop(e)}<span class="wbt-soort">${WB_SOORT[e.s] || e.s}</span></div>` +
+      wbTussen(e.t) + `<div class="wbt-tekst">${wbTekst(e.x, e.z)}</div>`);
+    if (i === ii) doelEl = d;
+    beeld.appendChild(d);
   });
-  ov.classList.add('aan');
+  const voet = el('div', 'wbt-voet');
+  const vorige = el('button', '', '‹ Vorige stam'), volgende = el('button', '', 'Volgende stam ›');
+  vorige.disabled = bi <= 0; volgende.disabled = bi >= WB.idx.aantal - 1;
+  vorige.onclick = () => toonWoordenboek(bi - 1, -1);
+  volgende.onclick = () => toonWoordenboek(bi + 1, -1);
+  voet.append(vorige, el('span', '', 'blz. ' + esc(b.b.replace(/[ab]$/, ''))), volgende);
+  beeld.appendChild(voet);
+  beeld.querySelectorAll('.wb-zie').forEach(a => { a.onclick = () => toonWoordenboek(+a.dataset.b, 0); });
+  if (doelEl) requestAnimationFrame(() => { beeld.scrollTop = Math.max(0, doelEl.offsetTop - 10); });
+}
+
+/* van een stam uit woorden.json (of de gok bij eigen tekst) naar het woordenboek */
+async function wbOpenStam(wb) {
+  const idx = await WB.index().catch(() => null);
+  if (!idx) { toonWoordenboek(0, -1); return; }
+  const r = Object.keys(S.woordenboek || {}).find(k => S.woordenboek[k] === wb);
+  if (r && idx.stam[r] != null) { toonWoordenboek(idx.stam[r], -1); return; }
+  const blz = (wb.paginas || []).find(p => idx.blz[p] != null);
+  if (blz) toonWoordenboek(idx.blz[blz], -1, true);
 }
 
 function vervoegTabel(e) {
@@ -6377,8 +6499,8 @@ function etOnbekend(w, sp) {
     .catch(() => { vt.innerHTML = '<span class="klein">Vertalen lukt nu niet.</span>'; });
   const wb = etWoordenboek(w.t);
   if (wb) {
-    const b = el('button', 'knop zacht wb-open', 'Open in woordenboek');
-    b.onclick = () => toonScan(wb);
+    const b = el('button', 'knop zacht wb-open', 'Meer in het woordenboek');
+    b.onclick = () => wbOpenStam(wb);
     d.appendChild(b);
   }
   p.appendChild(d);
@@ -7606,9 +7728,6 @@ document.getElementById('btnIndex').onclick = () => {
 
 document.getElementById('btnDicht').onclick = sluitPaneel;
 document.getElementById('scanDicht').onclick = () => document.getElementById('scan').classList.remove('aan');
-/* twee keer tikken op de scan sluit hem ook */
-document.getElementById('scanBeeld').ondblclick = () =>
-  document.getElementById('scan').classList.remove('aan');
 document.getElementById('scan').onclick = ev => {
   if (ev.target.id === 'scan') ev.currentTarget.classList.remove('aan');
 };
@@ -7691,6 +7810,7 @@ function opstartWeg() {
       S.lemmas = wo.lemmas;
       S.woordenboek = wo.woordenboek || {};
     }
+    WB.index().catch(() => null);   /* v203: de woordenboekindex alvast klaarzetten */
     /* wie hier het laatst inlogde, zodat de juiste voortgang meteen staat */
     const wie = localStorage.getItem(WIE);
     if (wie) Opslag.gebruiker = wie.toLowerCase();
