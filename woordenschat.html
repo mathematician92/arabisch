@@ -8733,6 +8733,69 @@ function woordenboekBlok(e, id, zin) {
   return d;
 }
 
+/* v217: zoeken in het woordenboek vanuit de woordenlijst, alleen als je eigen woorden niets opleveren.
+   Arabisch: via de geraden stam (zoals bij eigen tekst). Nederlands: in de betekenissen van het hele
+   woordenboek; de blokken worden één keer geladen en daarna uit de kast gehaald. */
+const WB_ARAB = /[ء-ي]/;
+function wbZoekLeeg(q) {
+  const d = el('div', 'leeg');
+  d.appendChild(el('div', '', 'Niet in je woorden.'));
+  const k = el('button', 'knop zacht', 'Zoeken in het woordenboek ›');
+  k.style.marginTop = '10px';
+  k.onclick = () => wbZoekPaneel(q.trim());
+  d.appendChild(k);
+  return d;
+}
+async function wbZoekPaneel(q) {
+  const p = document.getElementById('paneelInhoud');
+  p.innerHTML = '';
+  if (vorigActief) { vorigActief.classList.remove('actief'); vorigActief = null; }
+  const d = el('div', 'deel');
+  p.appendChild(d);
+  document.getElementById('paneel').classList.add('aan');
+  document.getElementById('sluier').classList.add('aan');
+  const fout = () => { d.appendChild(el('div', 'wb-kort-t klein', 'Het woordenboek kon niet geladen worden. Heb je internet?')); };
+  let ix;
+  try { ix = await WB.index(); } catch (e) { fout(); return; }
+  if (WB_ARAB.test(q)) {
+    d.appendChild(el('div', 'lemma-groot ar', esc(q)));
+    const wb = etWoordenboek(q);
+    if (wb) etWoordenboekVak(q, wb, d);
+    else d.appendChild(el('div', 'wb-kort-t klein', 'Bij dit woord vond ik geen stam in het woordenboek.'));
+    return;
+  }
+  d.appendChild(el('div', 'lemma-nl', '<b>' + esc(q) + '</b> in het woordenboek'));
+  const st = el('div', 'wb-kort-t klein', 'Zoeken…');
+  d.appendChild(st);
+  const re = new RegExp('(^|[^a-zà-ÿ])' + q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-zà-ÿ])', 'i');
+  const treffers = [];
+  const bestanden = Math.ceil(ix.aantal / ix.n);
+  for (let f = 0; f < bestanden; f++) {
+    if (!d.isConnected) return;                       /* paneel dicht: stoppen */
+    st.textContent = 'Zoeken… ' + Math.round(f / bestanden * 100) + '%';
+    try { await WB.blok(f * ix.n); } catch (e) { fout(); return; }
+    (WB.blokken.get(f) || []).forEach((b, j) => b.e.forEach((x, i) => {
+      const tekst = x.x.replace(/<ar>[^<]*<\/ar>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!re.test(tekst)) return;
+      const begin = re.test(tekst.replace(/^\d+\s*/, '').split(/[;,(]/)[0]);
+      treffers.push([begin ? 0 : 1, f * ix.n + j, i, x, tekst]);
+    }));
+  }
+  st.remove();
+  if (!treffers.length) { d.appendChild(el('div', 'wb-kort-t klein', 'Niets gevonden in het woordenboek.')); return; }
+  treffers.sort((a, b) => a[0] - b[0]);
+  const max = 30;
+  const lijst = el('div', 'wb-kort');
+  lijst.appendChild(el('span', 'lbl', treffers.length > max ? `De eerste ${max} van ${treffers.length}` : `${treffers.length} gevonden`));
+  for (const [, bi, i, x, tekst] of treffers.slice(0, max)) {
+    const vol = tekst.replace(/\[[^\]]*\]/g, '').trim(), kort = vol.length > 70 ? vol.slice(0, 70).replace(/[\s(«,;]+\S*$/, '') + ' …' : vol;
+    const r = el('button', 'wb-mog', `<span class="ar">${x.k}</span> <span class="wbt-soort${WB_KLEUR[x.s] ? ' ' + WB_KLEUR[x.s] : ''}">${WB_SOORT[x.s] || x.s || ''}</span> <span class="klein">${esc(kort)}</span>`);
+    r.onclick = () => toonWoordenboek(bi, i);
+    lijst.appendChild(r);
+  }
+  d.appendChild(lijst);
+}
+
 /* het hele stamblok */
 async function toonWoordenboek(bi, ii, benaderd, nr) {
   const ov = document.getElementById('scan');
@@ -11500,6 +11563,7 @@ function tekenIndex() {
   }
 
   if (!rijen.length) {
+    if (wi.zoek.trim() && wi.bereik !== 'geen' && wi.soort !== 'geen') { blad.appendChild(wbZoekLeeg(wi.zoek)); return blad; }
     blad.appendChild(el('div', 'leeg', wi.bereik === 'geen' || wi.soort === 'geen'
       ? 'Alle knoppen staan uit. Zet er een aan om woorden te zien.'
       : wi.zoek.trim()
