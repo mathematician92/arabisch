@@ -7191,18 +7191,22 @@ function gramVoorLes() {
   /* v155: de lessen van deze les van Qaṣaṣ, en eerdere die nog niet af zijn
      (niet de vrije lessen: die komen alleen bij hun eigen les) */
   const alle = Gram.LESSEN.filter(x => x.qasas != null &&
-    (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x))));
+    (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x) && !gramOver(x))));
   /* v159: hoogstens 3 nog niet afgeronde tegelijk, de oudste eerst; wat al af
      is van deze les blijft zichtbaar (met ✓). De rest komt bij de volgende
      leeslessen vanzelf aan de beurt. */
   const sl = lesSleutel();
   /* de keuze blijft vast zolang je in deze les bent; anders schuift er na elke
      afgeronde grammaticales een nieuwe bij */
-  if (!GRAM_KEUZE[sl]) GRAM_KEUZE[sl] = alle.filter(x => !gramAf(x)).slice(0, 3).map(x => x.id);
+  if (!GRAM_KEUZE[sl]) GRAM_KEUZE[sl] = alle.filter(x => !gramAf(x) && !gramOver(x)).slice(0, 3).map(x => x.id);
   return alle.filter(x => GRAM_KEUZE[sl].includes(x.id) || (gramAf(x) && x.qasas === S.les));
 }
 const GRAM_KEUZE = {};
 const gramAf = x => !!(S.gram[x.id] || {}).o;
+/* v216: een grammaticales die je in een les hebt overgeslagen, komt in latere lessen niet terug
+   (voor wie al verder is). Overslaan zet 'g:<id>' in S.rt van die les, net als afronden; in Boeken >
+   Grammatica blijft hij gewoon open staan, zodat je hem later alsnog kunt doen. */
+const gramOver = x => Object.keys(S.rt || {}).some(k => (S.rt[k] || []).includes('g:' + x.id));
 
 /* Waar staat het? Alleen voor de lessen die je in een woord zeker kunt
    aanwijzen. 'Het … van …', het beschrijvende woord, de zin, niet en de
@@ -7270,7 +7274,7 @@ function gramTipWeg() { try { return JSON.parse(localStorage.getItem(GTIP) || '[
 let gramTipI = null;   /* welk kaartje je bekeek */
 function gramTip(L) {
   const alle = gramVoorLes();
-  const open = alle.filter(x => !gramAf(x));
+  const open = alle.filter(x => !gramAf(x) && !gramOver(x));
   if (!open.length || gramTipWeg().includes(S.les)) return null;
   const d = el('div', 'gram-tip');
   const af = alle.length - open.length;
