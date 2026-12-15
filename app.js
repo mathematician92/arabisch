@@ -2892,13 +2892,14 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
    index.js koppelt stammen en lemma's aan een stamblok (en trefwoord), de
    blokken staan per 100 in blok-NN.js. Het zijn scripts (geen JSON), zodat
    het ook werkt in de losse woordenschat.html. Pas laden als het nodig is. */
+const WB_DATA = 'f677aa9e';   /* versie van data/wb/, ingevuld bij het bouwen */
 const WB = {
   idx: null, wacht: null, blokken: new Map(), laden: new Map(), omgekeerd: null,
   pad() { return (EDITIE && EDITIE.wb) || 'data/wb/'; },
   script(naam) {
     return new Promise((ok, mis) => {
       const s = document.createElement('script');
-      s.src = this.pad() + naam;
+      s.src = this.pad() + naam + '?v=' + WB_DATA;   /* nieuwe data = nieuw adres, dus nooit een oude kopie */
       s.onload = () => { s.remove(); ok(); };
       s.onerror = () => { s.remove(); mis(new Error('niet geladen: ' + naam)); };
       document.head.appendChild(s);
