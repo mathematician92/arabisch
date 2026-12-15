@@ -620,8 +620,14 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .wb-kort .wb-kort-t.klein{display:block;font-size:13px;color:var(--ink-2)}
 .wb-kort .nr-los{display:inline-flex;width:17px;height:17px;border-radius:50%;background:var(--rubric);color:var(--card);
   font-size:10.5px;align-items:center;justify-content:center;vertical-align:1px}
-.wb-kort .wbt-tussen{margin:0 0 2px}
+.wb-kort .wbt-tussen{display:flex;flex-wrap:wrap;gap:0 16px;margin:0 0 2px}
+.wb-kort .wbt-t{white-space:nowrap}
+.wb-kort .wbt-tussen .punt{display:none}
 .wb-open[disabled]{opacity:.45}
+.wb-kort.tik{cursor:pointer}
+.wb-kort.tik:active{background:color-mix(in srgb,var(--rubric) 7%,var(--paper))}
+.wb-meer{margin-top:6px;text-align:right;font-size:13.5px;font-weight:500;color:var(--rubric)}
+.wb-deel{border-top:none;padding-top:0}
 
 .scan-beeld.wbt{position:relative;background:var(--card);padding:4px 14px 20px}
 .wbt-stam{margin:10px 2px 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
@@ -648,6 +654,8 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .wbt-voet{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--ink-2)}
 .wbt-voet button{font:inherit;color:var(--rubric);background:none;border:1px solid var(--rubric);border-radius:99px;padding:5px 12px}
 .wbt-voet button[disabled]{opacity:.3}
+.rij-link{cursor:pointer}
+.rij-link dd{color:var(--rubric)}
 .verwant-noot{margin-top:7px;padding-top:6px;border-top:1px solid var(--line);
   font-size:11.5px;line-height:1.4;color:var(--ink-2);font-style:italic}
 

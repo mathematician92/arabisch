@@ -2775,7 +2775,6 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     });
     d.appendChild(ar);
     if (zin.nl) d.appendChild(el('div', 'zin-nl', esc(zin.nl)));
-    if (zin.nl && !zin.titel) d.appendChild(vertaalVoorstel(zin));
     p.appendChild(d);
   }
 
@@ -2786,7 +2785,6 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
   for (const id of (tonen.length ? tonen : ids)) {
     const e = lem(id); if (!e) continue;
     const d = el('div', 'deel');
-    d.appendChild(el('div', 'kop', CATS[e.cat].lat + ' — ' + CATS[e.cat].ar));
     const lr = el('div', 'lemma-rij');
     lr.appendChild(el('div', 'lemma-groot ar', esc(e.lemma)));
     const lu = luidspreker(e.lemma);
@@ -2794,28 +2792,21 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     d.appendChild(lr);
     d.appendChild(el('div', 'lemma-nl', esc(e.nl)));
 
-    const pl = plekkenVan(id);
-    if (pl.length) {
-      const g = el('div', 'gezien');
-      g.appendChild(el('span', 'gezien-kop', 'Eerder gezien in'));
-      pl.forEach(x => g.appendChild(el('span', 'pil', esc(x.label))));
-      d.appendChild(g);
+    /* v206: geen labeltjes meer (stamletters, soort, eerder gezien).
+       v208: meervoud staat in het woordenboekvak; alleen zonder eigen trefwoord daar blijft het hier */
+    const wbK = WB.idx && WB.idx.lemma[id];
+    const metWb = !!(wbK && wbK[1] >= 0);
+    if (e.cat !== 'fil' && !metWb && (e.mv || e.ev)) {
+      const dl = el('dl');
+      if (e.mv) { const r = el('div', 'rij'); r.innerHTML = `<dt>meervoud</dt><dd>${esc(e.mv)}</dd>`; dl.appendChild(r); }
+      if (e.ev) {
+        const r = el('div', 'rij');
+        r.innerHTML = `<dt>enkelvoud</dt><dd>${esc(e.ev.lemma)}</dd>`;
+        if (e.ev.id) { r.classList.add('rij-link'); r.onclick = () => toonWoord([e.ev.id], null, null, null, null); }
+        dl.appendChild(r);
+      }
+      d.appendChild(dl);
     }
-    const meta = el('div', 'meta');
-    if (e.root) meta.appendChild(el('span', 'pil', 'stamletters <span class="ar">' + esc(e.root.split('').join(' ')) + '</span>'));
-    if (e.soort) meta.appendChild(el('span', 'pil', '<span class="ar">' + esc(e.soort) + '</span>'));
-    if (e.mv) meta.appendChild(el('span', 'pil', 'meervoud <span class="ar">' + esc(e.mv) + '</span>'));
-    if (e.ev) {
-      const p2 = el(e.ev.id ? 'button' : 'span', 'pil pil-ev', 'enkelvoud <span class="ar">' + esc(e.ev.lemma) + '</span>');
-      if (e.ev.id) p2.onclick = () => toonWoord([e.ev.id], null, null, null, null);
-      meta.appendChild(p2);
-    }
-    /* v197: bij een werkwoord meteen beide tijden, zoals enkelvoud en meervoud */
-    if (e.cat === 'fil' && e.mudari) {
-      meta.appendChild(el('span', 'pil', 'verleden tijd <span class="ar">' + esc(e.madi || e.lemma) + '</span>'));
-      meta.appendChild(el('span', 'pil', 'tegenwoordige tijd <span class="ar">' + esc(e.mudari) + '</span>'));
-    }
-    if (meta.children.length) d.appendChild(meta);
     /* v197: staat het werkwoord in de tekst in de tegenwoordige tijd (of de gebiedende wijs)? zeg dat erbij */
     if (zin && wi != null && e.cat === 'fil' && e.tabel && zin.woorden[wi]) {
       const kaalW = x => (x || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
@@ -2838,13 +2829,17 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     if (e.cat === 'fil') {
       const dl = el('dl');
       const rij = (k, v) => { if (!v) return; const r = el('div', 'rij'); r.innerHTML = `<dt>${k}</dt><dd>${esc(v)}</dd>`; dl.appendChild(r); };
-      rij('verleden tijd', e.madi);
-      rij('tegenwoordige tijd', e.mudari);
-      rij('gebiedende wijs', e.amr);
-      rij('masdar', e.masdar);
-      rij('ism fāʿil', e.faail);
-      rij('ism mafʿūl', e.mafool);
-      d.appendChild(dl);
+      /* v208: tegenwoordige tijd, gebiedende wijs en maṣdar staan in het woordenboekvak.
+         Alleen zonder eigen trefwoord in het woordenboek blijft het hele rijtje staan. */
+      if (!metWb) {
+        rij('verleden tijd', e.madi);
+        rij('tegenwoordige tijd', e.mudari);
+        rij('gebiedende wijs', e.amr);
+        rij('masdar', e.masdar);
+        rij('ism fāʿil', e.faail);
+        rij('ism mafʿūl', e.mafool);
+      }
+      if (dl.children.length) d.appendChild(dl);
       const knop = el('button', 'tabelknop', 'Volledige vervoeging tonen');
       const tabelWrap = el('div');
       tabelWrap.style.display = 'none';
@@ -2857,7 +2852,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
       d.appendChild(knop); d.appendChild(tabelWrap);
     }
 
-    if (e.cat === 'ism' && e.root && !e.functie) {
+    if (false && e.cat === 'ism' && e.root && !e.functie) {   /* v206: weg, voor de eenvoud */
       const { van, stam } = werkwoordenBij(e);
       if (van || stam.length) {
         const v = el('div', 'ww-blok');
@@ -2990,14 +2985,35 @@ function wbNaamKeuze(id, zin) {
   return null;
 }
 
-function wbKortHtml(b, ii, stam, nr) {
+/* v208: de vormen staan alleen nog in het woordenboekvak.
+   Werkwoord: tegenwoordige tijd, gebiedende wijs, maṣdar (en wat het boek verder heeft).
+   Naamwoord: alles wat tussen de strepen staat (meervoud enz.).
+   Heeft het boek een vorm niet, dan nemen we hem uit de woordenlijst. */
+const wbSkelet = x => (x || '').replace(/<[^>]+>/g, '').replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').trim();
+function wbTussenNieuw(t, e) {
+  const ar = v => '<ar>' + esc(v) + '</ar>';
+  const lijst = (t || []).filter(([l]) => l !== 'klinker tegenwoordige tijd');
+  if (e.cat === 'fil') {
+    const pak = naam => { const i = lijst.findIndex(([l]) => l === naam); return i < 0 ? null : lijst.splice(i, 1)[0]; };
+    const tt = pak('tegenwoordige tijd') || (e.mudari ? ['tegenwoordige tijd', ar(e.mudari)] : null);
+    const gw = e.amr ? ['gebiedende wijs', ar(e.amr)] : null;
+    const ms = pak('maṣdar') || (e.masdar ? ['maṣdar', ar(e.masdar)] : null);
+    return [tt, gw, ms].filter(Boolean).concat(lijst);
+  }
+  if (e.mv && !lijst.some(([l]) => /meervoud/.test(l))) lijst.unshift(['meervoud', ar(e.mv)]);
+  return lijst;
+}
+
+function wbKortHtml(b, ii, stam, nr, lem) {
   if (ii < 0) {
     return `<span class="lbl">Woordenboek · stam <span class="ar">${esc(stam)}</span></span>` +
       `<div class="wb-kort-t klein">Dit woord staat niet als eigen trefwoord in het woordenboek; je vindt het bij de woorden van deze stam.</div>`;
   }
   const e = b.e[ii];
-  return `<span class="lbl">Woordenboek · <span class="ar">${e.k}</span> · ${WB_SOORT[e.s] || e.s}</span>` +
-    wbTussen(e.t) + `<div class="wb-kort-t">${wbTekst(nr ? wbBetekenis(e.x, nr) : e.x, null, false)}</div>`;
+  /* het trefwoord alleen noemen als het anders is dan het woord bovenaan (bijv. enkelvoud bij een meervoud) */
+  const ander = wbSkelet(e.k) !== wbSkelet(lem.lemma);
+  return `<span class="lbl">Woordenboek${ander ? ` · <span class="ar">${e.k}</span>` : ''}</span>` +
+    wbTussen(wbTussenNieuw(e.t, lem)) + `<div class="wb-kort-t">${wbTekst(nr ? wbBetekenis(e.x, nr) : e.x, null, false)}</div>`;
 }
 
 function woordenboekBlok(e, id, zin) {
@@ -3006,18 +3022,17 @@ function woordenboekBlok(e, id, zin) {
   if (idx && !k) return null;              /* staat niet in het woordenboek */
   const d = el('div', 'deel wb-deel');
   const vak = el('div', 'wb-kort', '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Laden…</div>');
-  const knop = el('button', 'knop zacht wb-open', 'Meer in het woordenboek');
-  knop.disabled = true;
-  d.append(vak, knop);
+  d.append(vak);
   (async () => {
     const ix = await WB.index();
     const kk = wbNaamKeuze(id, zin) || ix.lemma[id];
     if (!kk) { d.remove(); return; }
     const [bi, ii, , nr] = kk;
     const b = await WB.blok(bi);
-    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b), nr);
-    knop.disabled = false;
-    knop.onclick = () => toonWoordenboek(bi, ii, false, nr);
+    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b), nr, e) + '<div class="wb-meer">Meer in het woordenboek ›</div>';
+    vak.classList.add('tik');
+    vak.setAttribute('role', 'button');
+    vak.onclick = () => toonWoordenboek(bi, ii, false, nr);
   })().catch(() => {
     vak.innerHTML = '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
   });
