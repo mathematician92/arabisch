@@ -3003,7 +3003,10 @@ function wbTussenNieuw(t, e) {
   const lijst = (t || []).filter(([l]) => l !== 'klinker tegenwoordige tijd');
   if (e.cat === 'fil') {
     const pak = naam => { const i = lijst.findIndex(([l]) => l === naam); return i < 0 ? null : lijst.splice(i, 1)[0]; };
-    const tt = pak('tegenwoordige tijd') || (e.mudari ? ['tegenwoordige tijd', ar(e.mudari)] : null);
+    /* v213: de tegenwoordige tijd uit de woordenlijst, zodat het vak altijd klopt met de volledige vervoeging
+       (bij 34 van de 41 verschillen had de woordenlijst gelijk); het boek alleen als de woordenlijst niets heeft */
+    const boekTt = pak('tegenwoordige tijd');
+    const tt = e.mudari ? ['tegenwoordige tijd', ar(e.mudari)] : boekTt;
     const gw = e.amr ? ['gebiedende wijs', ar(e.amr)] : null;
     const ms = pak('maṣdar') || (e.masdar ? ['maṣdar', ar(e.masdar)] : null);
     return [tt, gw, ms].filter(Boolean).concat(lijst);
@@ -3825,6 +3828,8 @@ const BK_OEF = {
   gat:     { naam: 'Open plek', kort: 'Zet het woord terug in de zin', opdr: 'Welk woord hoort op de open plek in de zin?' },
   ww:      { naam: 'Werkwoordvormen', kort: 'Welke vorm is het?', opdr: 'Kies de goede vorm van het werkwoord.' },
   stam:    { naam: 'Stamletters', kort: 'Welke letters vormen de stam?', opdr: 'Wat zijn de stamletters van het woord?' },
+  mv:      { naam: 'Meervoud', kort: 'Wat is het meervoud?', opdr: 'Kies het goede meervoud van het woord.' },
+  fam:     { naam: 'Woordfamilie', kort: 'Welke woorden horen bij elkaar?', opdr: 'Welk woord heeft dezelfde stamletters?' },
   zb:      { naam: 'Zinnen bouwen', kort: 'Zet de woorden in de goede volgorde', opdr: 'Tik de Arabische woorden in de goede volgorde.' },
   begrip:  { naam: 'Zinnen begrijpen', kort: 'Welke vertaling hoort erbij? Wat komt eerst?', opdr: 'Lees de zin uit de tekst en kies de goede vertaling.' },
   luister: { naam: 'Luister en kies', kort: 'Hoor een zin en kies de betekenis', opdr: 'Luister naar een zin uit de tekst. Wat betekent hij?' },
@@ -3928,6 +3933,11 @@ function bkMaak() {
   if (ww.length >= 3) voeg('ww', ww.map(id => ({ id })));
   const st = eerst(stamWoorden()).slice(0, 6);
   if (st.length >= 3) voeg('stam', st.map(id => ({ id })));
+  /* v214: meervoud en woordfamilie */
+  const mvw = eerst(mvWoorden()).filter(id => mvVraag(id)).slice(0, 6);
+  if (mvw.length >= 3) voeg('mv', mvw.map(id => ({ id })));
+  const famw = eerst(famWoorden()).filter(id => famVraag(id)).slice(0, 6);
+  if (famw.length >= 3) voeg('fam', famw.map(id => ({ id })));
 
   /* 6. zinnen bouwen */
   voeg('zb', meng(zbZinnen()).slice(0, 5).map(zi => ({ zi })));
@@ -4065,6 +4075,10 @@ function bkVraag(o, it) {
   if (o.soort === 'gat') return gatVraag(it.id) || bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
   if (o.soort === 'ww') { const q = wwVraag(it.id); return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' }); }
   if (o.soort === 'stam') return Object.assign({ optAr: true, ar: true }, stamVraag(it.id));
+  if (o.soort === 'mv' || o.soort === 'fam') {
+    const q = o.soort === 'mv' ? mvVraag(it.id) : famVraag(it.id);
+    return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
+  }
   if (o.soort === 'begrip' && it.t === 'o') {
     return { soort: 'volg', kop: 'Wat komt eerst?', zis: it.zis, volg: meng(it.zis), gekozen: [] };
   }
@@ -4087,10 +4101,14 @@ function bkUitleg(o, v, juist) {
   if (v.e || v.id) {
     const e = v.e || lem(v.id);
     let h = kop + `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
+    /* v214: meervoud en woordfamilie, met wat het woordenboek nog meer als goed geeft */
+    if (o.soort === 'mv') return h + `<div><span class="klein">meervoud</span> <span class="ar">${esc(e.mv)}</span></div>` + ookRegel(e, 'mv');
+    if (o.soort === 'fam') return kop + famRegel(e);
     if (o.soort === 'ww') {
       const regels = [['الماضي', e.madi || e.lemma], ['المضارع', e.mudari], ['الأمر', e.amr], ['المصدر', e.masdar], ['اسم الفاعل', e.faail], ['اسم المفعول', e.mafool]].filter(r => r[1]);
-      if (inRoute()) return kop + '<div class="bk-vormen">' + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + '</div>';
-      return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('');
+      const ook = ookRegel(e, 'mudari') + ookRegel(e, 'masdar');
+      if (inRoute()) return kop + '<div class="bk-vormen">' + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + '</div>' + ook;
+      return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + ook;
     }
     if (e.root && !inRoute()) h += ` <span class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></span>`;
     if (o.soort === 'ovh') {
@@ -5021,7 +5039,8 @@ function vormKeuzes(e, veld) {
   const goed = e[veld];
   const echt = new Set([e.lemma, e.madi, e.mudari, e.amr, e.masdar, e.faail, e.mafool].filter(Boolean));
   const uit = [];
-  const voeg = x => { if (x && x !== goed && !uit.includes(x)) uit.push(x); };
+  /* v214: een vorm die het woordenboek ook goed rekent, is nooit een foute keuze */
+  const voeg = x => { if (x && x !== goed && !uit.includes(x) && !ookGoed(e, veld, x)) uit.push(x); };
   if (veld === 'masdar' || veld === 'faail' || veld === 'mafool') {
     for (const v of meng(['masdar', 'faail', 'mafool'])) if (v !== veld) voeg(e[v]);
     for (const x of meng(stamVarianten(goed, veld))) voeg(x);
@@ -5069,6 +5088,108 @@ function stamVraag(id) {
   return { id, e, kop: 'Wat zijn de stamletters?', tekst: e.lemma, sub: e.nl, goed: sp(goed),
            opties: meng([sp(goed), ...uit.map(sp)]) };
 }
+/* ---------------- v214: oefeningen met het woordenboek ----------------
+   e.ook (uit het woordenboek, in woorden.json) = wat het boek nog meer als juist
+   geeft: { mudari: [...], masdar: [...], mv: [...] }. Zo'n vorm mag nooit als
+   foute keuze verschijnen. Daarnaast twee nieuwe oefeningen: Meervoud en
+   Woordfamilie. */
+
+/* vergelijkbare vorm: zonder eind-klinker/tanwin, lange klinkers en sukun gelijkgetrokken */
+function vormSleutel(s) {
+  s = (s || '').trim().replace(/ٱ/g, 'ا').replace(/ـ/g, '');
+  s = s.replace(/ّ([ً-ِ])/g, '$1ّ');
+  s = s.replace(/(ًا|اً)$/, '').replace(/[ًٌٍ]/g, '');
+  s = s.replace(/[َُِْ]$/, '').replace(/[َُِْ](ّ?)$/, '$1');
+  s = s.replace(/[َُِ](?=ّ)/g, '');
+  s = s.replace(/َ(?=[اىة])/g, '').replace(/ِي/g, 'ي').replace(/ُو/g, 'و');
+  return s.replace(/[ْٰ]/g, '').replace(/^ا[َُِ]/, 'ا');
+}
+/* is x (ook) een goede vorm van dit veld van e? */
+function ookGoed(e, veld, x) {
+  const k = vormSleutel(x);
+  return [e[veld], ...((e.ook && e.ook[veld]) || [])].some(v => v && vormSleutel(v) === k);
+}
+/* 'ook goed: …' voor onder een antwoord */
+function ookRegel(e, veld) {
+  const o = e.ook && e.ook[veld];
+  return o && o.length ? `<div class="klein ook-goed">ook goed: <span class="ar">${o.map(esc).join('، ')}</span></div>` : '';
+}
+
+/* ---- Meervoud ---- */
+const MV_PATRONEN = [
+  'أَ1ْ2َا3ٌ', '1ُ2ُو3ٌ', '1ُ2ُ3ٌ', '1ِ2َا3ٌ', 'أَ1ْ2ِ3َةٌ', '1ُ2َ3َاءُ', '1ُ2َّا3ٌ',
+  '1َوَا2ِ3ُ', '1َ2َائِ3ُ', 'أَ1ْ2ُ3ٌ', '1ِ2ْ3َانٌ', '1َ2ْ3َى', 'أَ1ْ2ِ3َاءُ',
+];
+/* niet bij een klankmeervoud op ‑ون (صَالِحُونَ): dat is geen kunst, en het gebroken meervoud (صُلَحَاءُ) is vaak óók goed */
+const mvWoorden = () => lesWoorden().filter(i => { const e = lem(i); return e.cat === 'ism' && e.mv && !e.ev && !e.functie && !/\s/.test(e.mv) && !/و\u0646[\u064E]?$/.test(e.mv); });
+function mvVraag(id) {
+  const e = lem(id), goed = e.mv;
+  const uit = [];
+  const voeg = x => { if (x && !ookGoed(e, 'mv', x) && vormSleutel(x) !== vormSleutel(e.lemma) && !uit.some(u => vormSleutel(u) === vormSleutel(x))) uit.push(x); };
+  /* echte meervoudspatronen op dezelfde stamletters (alleen bij een gewone stam van drie letters) */
+  const r = [...(e.root || '')];
+  if (r.length === 3 && !r.some(c => 'اويءىأإؤئ'.includes(c)) && r[1] !== r[2])
+    for (const p of meng(MV_PATRONEN.slice())) voeg(p.replace('1', r[0]).replace('2', r[1]).replace('3', r[2]));
+  /* het klankmeervoud op ‑ات, waar dat juist níet hoort (niet bij woorden op ة of deelwoorden) */
+  if (!/ة[ً-ْ]*$/.test(e.lemma) && !/فاعل|مفعول|صفة/.test(e.soort || '')) {
+    const stam = e.lemma.replace(/[ً-ْ]+$/, '');
+    voeg(stam + 'َاتٌ');
+  }
+  /* aanvullen met meervouden van andere woorden met dezelfde soort uitgang */
+  if (uit.length < 3) for (const x of afleiders(id, a => (a.mv && !/\s/.test(a.mv)) ? a.mv : null, 6)) voeg(x);
+  if (uit.length < 3) return null;
+  const opties = meng([goed, ...meng(uit).slice(0, 3)]);
+  return { id, e, kop: 'Wat is het meervoud?', tekst: e.lemma, sub: e.nl, goed, opties };
+}
+
+/* ---- Woordfamilie ---- */
+const famKaal = s => (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+/* een gewoon woord: geen ḥarf, geen eigennaam, niet met al- */
+const famGewoon = a => a && a.cat !== 'harf' && !a.functie && a.soort !== 'اسم علم' && !/^ال/.test(famKaal(a.lemma));
+const famVan = e => Object.keys(S.lemmas).filter(x => { const a = lem(x); return famGewoon(a) && a.root === e.root && a.id !== e.id && famKaal(a.lemma) !== famKaal(e.lemma); });
+const famWoorden = () => lesWoorden().filter(i => { const e = lem(i); return e.root && e.root.length >= 3 && famGewoon(e) && famVan(e).length; });
+function famVraag(id) {
+  const e = lem(id);
+  const fam = famVan(e);
+  if (!fam.length) return null;
+  const kaal = s => (s || '').replace(/[ً-ْٰـ]/g, '');
+  const rl = [...e.root];
+  const deelt = a => { const ar = [...(a.root || '')]; return rl.filter((c, i) => ar[i] === c).length; };
+  /* bekende woorden (uit dit boek) eerst */
+  const boekVan = x => (lem(x).komt || []).some(s => s.startsWith(S.boek + '-'));
+  const kies = ids => { const b = ids.filter(boekVan); return meng(b.length ? b : ids)[0]; };
+  const andere = Object.keys(S.lemmas).filter(x => { const a = lem(x); return famGewoon(a) && a.root && a.root !== e.root; });
+  /* variant 1: welk werkwoord heeft dezelfde stamletters als dit naamwoord? */
+  const ww = fam.filter(x => lem(x).cat === 'fil');
+  if (e.cat === 'ism' && ww.length && Math.random() < 0.5) {
+    const g = lem(kies(ww));
+    const pool = andere.filter(x => lem(x).cat === 'fil');
+    const uit = [];
+    for (const n of [2, 1, 0]) for (const x of meng(pool.filter(x => deelt(lem(x)) === n))) {
+      if (uit.length >= 3) break;
+      const l = lem(x).lemma; if (!uit.includes(l) && l !== g.lemma) uit.push(l);
+    }
+    if (uit.length === 3) return { id, e, fam: true, kop: 'Welk werkwoord heeft dezelfde stamletters?', tekst: e.lemma, sub: e.nl, goed: g.lemma, opties: meng([g.lemma, ...uit]) };
+  }
+  /* variant 2: welk woord hoort bij dezelfde familie? De foute keuzes lijken erop (zelfde soort, lengte, beginletter) */
+  const g = lem(kies(fam));
+  const gk = kaal(g.lemma);
+  const lijkt = a => a.cat === g.cat && Math.abs(kaal(a.lemma).length - gk.length) <= 1;
+  const uit = [];
+  const neem = f => { for (const x of meng(andere.filter(x => f(lem(x))))) { if (uit.length >= 3) return; const l = lem(x).lemma; if (!uit.includes(l) && l !== g.lemma && l !== e.lemma) uit.push(l); } };
+  neem(a => lijkt(a) && kaal(a.lemma)[0] === gk[0] && deelt(a) <= 1);
+  neem(a => lijkt(a) && deelt(a) <= 1);
+  neem(a => a.cat === g.cat);
+  if (uit.length < 3) return null;
+  return { id, e, fam: true, kop: 'Welk woord hoort bij dezelfde familie?', tekst: e.lemma, sub: e.nl, goed: g.lemma, opties: meng([g.lemma, ...uit]) };
+}
+/* de familie onder het antwoord */
+function famRegel(e) {
+  const fam = [e.id, ...famVan(e)].slice(0, 6).map(lem);
+  return `<div class="fam-rij"><span class="klein">familie <span class="ar">${esc(e.root.split('').join(' '))}</span></span>` +
+    fam.map(a => `<span class="fam-w"><span class="ar">${esc(a.lemma)}</span> <span class="klein">${esc((a.nl || '').split(/[;,]/)[0])}</span></span>`).join('') + '</div>';
+}
+
 function tekenVormVraag(blad, soort) {
   const sk = lesSleutel() + '~' + soort;
   if (!S.vv) S.vv = {};
