@@ -2887,7 +2887,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
    index.js koppelt stammen en lemma's aan een stamblok (en trefwoord), de
    blokken staan per 100 in blok-NN.js. Het zijn scripts (geen JSON), zodat
    het ook werkt in de losse woordenschat.html. Pas laden als het nodig is. */
-const WB_DATA = 'f677aa9e';   /* versie van data/wb/, ingevuld bij het bouwen */
+const WB_DATA = '1f284349';   /* versie van data/wb/, ingevuld bij het bouwen */
 const WB = {
   idx: null, wacht: null, blokken: new Map(), laden: new Map(), omgekeerd: null,
   pad() { return (EDITIE && EDITIE.wb) || 'data/wb/'; },
@@ -2926,13 +2926,21 @@ const WB = {
       for (const [r, n] of Object.entries(this.idx.stam)) if (!this.omgekeerd.has(n)) this.omgekeerd.set(n, r);
     }
     const r = this.omgekeerd.get(bi);
-    if (r) return (S.woordenboek && S.woordenboek[r] && S.woordenboek[r].wortel) || r;
+    if (r) return (this.idx.wortel && this.idx.wortel[r]) || r;
     return b.e[0].k.replace(/[ً-ْٰ]/g, '');
   },
 };
 window.wbIndex = d => { WB.idx = d; };
 window.wbBlok = (f, lijst) => { WB.blokken.set(f, lijst); };
 
+/* v211/v212: woordsoorten met een eigen kleur (Montessori-kleuren) */
+const WB_KLEUR = { 'zn.': 'zn', 'ww.': 'ww', 'bn.': 'bn', 'lidw.': 'lidw', 'vnw.': 'vnw', 'telw.': 'telw',
+  'bw.': 'bw', 'voorz.': 'voorz', 'voegw.': 'voegw', 'tussenw.': 'tussenw' };
+function wbSoortLabel(s) {
+  const k = WB_KLEUR[s];
+  /* v212: alleen de kleur, geen vorm */
+  return `<span class="wbt-soort${k ? ' ' + k : ''}">${WB_SOORT[s] || s}</span>`;
+}
 const WB_SOORT = { 'zn.': 'zelfstandig nw.', 'ww.': 'werkwoord', 'bn.': 'bijvoeglijk nw.', 'bw.': 'bijwoord', 'part.': 'partikel',
   'afk.': 'afkorting', 'voorz.': 'voorzetsel', 'voegw.': 'voegwoord', 'vnw.': 'voornaamwoord', 'telw.': 'telwoord',
   'tussenw.': 'tussenwerpsel', 'lidw.': 'lidwoord' };
@@ -3060,7 +3068,7 @@ async function toonWoordenboek(bi, ii, benaderd, nr) {
   let doelEl = null;
   b.e.forEach((e, i) => {
     const d = el('div', 'wbt-item' + (i === ii ? ' doel' : ''),
-      `<div class="wbt-kop">${wbKop(e)}<span class="wbt-soort">${WB_SOORT[e.s] || e.s}</span></div>` +
+      `<div class="wbt-kop">${wbKop(e)}${wbSoortLabel(e.s)}</div>` +
       wbTussen(e.t) + `<div class="wbt-tekst">${wbTekst(e.x, e.z)}</div>`);
     if (i === ii) doelEl = d;
     beeld.appendChild(d);
@@ -3082,14 +3090,9 @@ async function toonWoordenboek(bi, ii, benaderd, nr) {
   });
 }
 
-/* van een stam uit woorden.json (of de gok bij eigen tekst) naar het woordenboek */
-async function wbOpenStam(wb) {
-  const idx = await WB.index().catch(() => null);
-  if (!idx) { toonWoordenboek(0, -1); return; }
-  const r = Object.keys(S.woordenboek || {}).find(k => S.woordenboek[k] === wb);
-  if (r && idx.stam[r] != null) { toonWoordenboek(idx.stam[r], -1); return; }
-  const blz = (wb.paginas || []).find(p => idx.blz[p] != null);
-  if (blz) toonWoordenboek(idx.blz[blz], -1, true);
+/* de gok bij eigen tekst ({ r, blok, benaderd }) openen */
+function wbOpenStam(x) {
+  if (x && x.blok != null) toonWoordenboek(x.blok, -1, !!x.benaderd);
 }
 
 function vervoegTabel(e) {
@@ -6556,12 +6559,15 @@ function etOnbekend(w, sp) {
 const ET_ABC = 'ءابتثجحخدذرزسشصضطظعغفقكلمنهوي';
 const etHamza = s => s.replace(/[أإآؤئ]/g, 'ء');
 const etAbcSleutel = s => [...etHamza(s)].map(c => String.fromCharCode(65 + Math.max(0, ET_ABC.indexOf(c)))).join('');
-let ET_WB = null;
+let ET_WB = null, ET_SLEUTELS = null;
 function etWoordenboek(woord) {
-  if (!S.woordenboek) return null;
+  const idx = WB.idx;
+  if (!idx) return null;
   if (!ET_WB) {
     ET_WB = new Map();
-    for (const [k, v] of Object.entries(S.woordenboek)) if ([...k].length === 3 || [...k].length === 4) ET_WB.set(etHamza(k), v);
+    for (const [k, n] of [...Object.entries(idx.ben || {}), ...Object.entries(idx.stam)])
+      if ([...k].length === 3 || [...k].length === 4) ET_WB.set(etHamza(k), { r: k, blok: n, benaderd: !!(idx.ben && k in idx.ben && !(k in idx.stam)) });
+    ET_SLEUTELS = [...ET_WB.keys()].map(k => [etAbcSleutel(k), k]).sort((x, y) => x[0] < y[0] ? -1 : 1);
   }
   let s = etHamza(woord.replace(/[\u064B-\u0652\u0670\u0640]/g, '')).replace(/[آ]/g, 'ء').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   for (const p of ['وال', 'فال', 'بال', 'كال', 'لل', 'ال']) if (s.startsWith(p) && s.length - p.length >= 3) { s = s.slice(p.length); break; }
@@ -6572,14 +6578,14 @@ function etWoordenboek(woord) {
   /* een zwakke laatste letter staat in het woordenboek vaak als و of ي */
   const vind = r => [r, r.replace(/[اي]$/, 'و'), r.replace(/[او]$/, 'ي')].find(x => ET_WB.has(x));
   let best = null;
-  const probeer = idx => {
+  const probeer = ix => {
     let kost = 0;
-    L.forEach((c, x) => { if (!idx.includes(x)) kost += ZWAK.includes(c) ? 1 : 6; });
+    L.forEach((c, x) => { if (!ix.includes(x)) kost += ZWAK.includes(c) ? 1 : 6; });
     /* een م, ت, ي of ن vooraan is bij langere woorden meestal een voorvoegsel */
-    if (idx[0] === 0 && L.length >= 4 && 'متين'.includes(L[0])) kost += 1.5;
-    const r0 = idx.map(i => L[i]).join(''), r = vind(r0);
-    if (idx.length === 4 && !r) return;
-    if (r) kost -= idx.length === 4 ? 3 : 2;
+    if (ix[0] === 0 && L.length >= 4 && 'متين'.includes(L[0])) kost += 1.5;
+    const r0 = ix.map(i => L[i]).join(''), r = vind(r0);
+    if (ix.length === 4 && !r) return;
+    if (r) kost -= ix.length === 4 ? 3 : 2;
     if (!best || kost < best.kost) best = { r: r || r0, kost };
   };
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (let k = j + 1; k < L.length; k++) {
@@ -6588,15 +6594,12 @@ function etWoordenboek(woord) {
   }
   if (!best) return null;
   if (ET_WB.has(best.r)) return ET_WB.get(best.r);
-  /* de stam die alfabetisch net ervoor komt */
+  /* niet gevonden: de stam die alfabetisch net ervoor komt; daar staat hij vlak na */
   const sl = etAbcSleutel(best.r);
-  let voor = null, vs = '';
-  for (const [k, v] of ET_WB) { const ks = etAbcSleutel(k); if (ks <= sl && ks > vs) { vs = ks; voor = v; } }
+  let voor = null;
+  for (const [ks, k] of ET_SLEUTELS) { if (ks <= sl) voor = k; else break; }
   if (!voor) return null;
-  const blad = voor.paginas[voor.paginas.length - 1];
-  const nr = parseInt(blad), kant = blad.replace(/\d+/, '');
-  const volgend = kant === 'a' ? nr + 'b' : (nr + 1) + 'a';
-  return { wortel: best.r, paginas: [blad, volgend], regel: 0, totaal: 1, benaderd: true };
+  return { r: best.r, blok: ET_WB.get(voor).blok, benaderd: true };
 }
 function etKnoppen(w, z) {
   const p = document.getElementById('paneelInhoud');
