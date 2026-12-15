@@ -623,7 +623,7 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .wb-kort .wbt-tussen{margin:0 0 2px}
 .wb-open[disabled]{opacity:.45}
 
-.scan-beeld.wbt{background:var(--card);padding:4px 14px 20px}
+.scan-beeld.wbt{position:relative;background:var(--card);padding:4px 14px 20px}
 .wbt-stam{margin:10px 2px 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
 .wbt-noot{margin:10px 2px 0;font-size:13px;color:var(--ink-2);line-height:1.5}
 .wbt-item{padding:11px 14px;margin:8px 0;border-radius:14px;border:1px solid var(--line);background:var(--paper)}
@@ -643,6 +643,7 @@ dialog::backdrop{background:rgba(23,25,15,.4)}
 .wbt-bet{display:block;margin-top:4px}
 .wbt-bet b.nr{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--rubric);color:var(--card);
   font-size:11.5px;align-items:center;justify-content:center;margin-right:6px;vertical-align:2px}
+.wbt-bet.doel{background:color-mix(in srgb,var(--rubric) 12%,transparent);border-radius:8px;margin-left:-6px;margin-right:-6px;padding:2px 6px}
 .wb-zie{color:var(--rubric);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .wbt-voet{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--ink-2)}
 .wbt-voet button{font:inherit;color:var(--rubric);background:none;border:1px solid var(--rubric);border-radius:99px;padding:5px 12px}

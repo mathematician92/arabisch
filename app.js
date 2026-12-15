@@ -2876,7 +2876,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
 
     /* v203: het woordenboek als tekst */
     if (e.root) {
-      const wbd = woordenboekBlok(e, id);
+      const wbd = woordenboekBlok(e, id, zin);
       if (wbd) d.appendChild(wbd);
     }
 
@@ -2969,17 +2969,37 @@ function wbKop(e) {
 }
 
 /* het kleine vak in de woordpopup */
-function wbKortHtml(b, ii, stam) {
+/* de tekst van betekenis nr (zonder het algemene stuk ervoor) */
+function wbBetekenis(x, nr) {
+  const d = x.split(/<n>(\d+)<\/n>/);
+  for (let i = 1; i < d.length; i += 2) if (+d[i] === nr) return '<n>' + nr + '</n>' + d[i + 1];
+  return x;
+}
+
+/* staat in de zin een naam die het woordenboek bij dit woord noemt (صالِح → Salih)? */
+const wbNaamKaal = w => w.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+const wbMedeklinkers = w => wbNaamKaal(w).replace(/[aeiouy]/g, '');
+function wbNaamKeuze(id, zin) {
+  const lijst = WB.idx && WB.idx.namen && WB.idx.namen[id];
+  if (!lijst || !zin || !zin.nl) return null;
+  const inZin = (zin.nl.match(/[A-ZÀ-Þ][\wÀ-ÿ‘’'ʿʾ-]+/g) || []).map(wbMedeklinkers).filter(w => w.length >= 2);
+  for (const [bi, ii, nr, namen] of lijst)
+    if (namen.some(n => { const m = wbMedeklinkers(n); return m.length >= 2 && inZin.some(w => w === m && wbNaamKaal(n)[0] === w[0]); }))
+      return [bi, ii, 2, nr];
+  return null;
+}
+
+function wbKortHtml(b, ii, stam, nr) {
   if (ii < 0) {
     return `<span class="lbl">Woordenboek · stam <span class="ar">${esc(stam)}</span></span>` +
       `<div class="wb-kort-t klein">Dit woord staat niet als eigen trefwoord in het woordenboek; je vindt het bij de woorden van deze stam.</div>`;
   }
   const e = b.e[ii];
   return `<span class="lbl">Woordenboek · <span class="ar">${e.k}</span> · ${WB_SOORT[e.s] || e.s}</span>` +
-    wbTussen(e.t) + `<div class="wb-kort-t">${wbTekst(e.x, null, false)}</div>`;
+    wbTussen(e.t) + `<div class="wb-kort-t">${wbTekst(nr ? wbBetekenis(e.x, nr) : e.x, null, false)}</div>`;
 }
 
-function woordenboekBlok(e, id) {
+function woordenboekBlok(e, id, zin) {
   const idx = WB.idx;
   const k = idx && idx.lemma[id];
   if (idx && !k) return null;              /* staat niet in het woordenboek */
@@ -2990,13 +3010,13 @@ function woordenboekBlok(e, id) {
   d.append(vak, knop);
   (async () => {
     const ix = await WB.index();
-    const kk = ix.lemma[id];
+    const kk = wbNaamKeuze(id, zin) || ix.lemma[id];
     if (!kk) { d.remove(); return; }
-    const [bi, ii] = kk;
+    const [bi, ii, , nr] = kk;
     const b = await WB.blok(bi);
-    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b));
+    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b), nr);
     knop.disabled = false;
-    knop.onclick = () => toonWoordenboek(bi, ii);
+    knop.onclick = () => toonWoordenboek(bi, ii, false, nr);
   })().catch(() => {
     vak.innerHTML = '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
   });
@@ -3004,7 +3024,7 @@ function woordenboekBlok(e, id) {
 }
 
 /* het hele stamblok */
-async function toonWoordenboek(bi, ii, benaderd) {
+async function toonWoordenboek(bi, ii, benaderd, nr) {
   const ov = document.getElementById('scan');
   const beeld = document.getElementById('scanBeeld');
   const titel = document.getElementById('scanTitel');
@@ -3037,7 +3057,13 @@ async function toonWoordenboek(bi, ii, benaderd) {
   voet.append(vorige, el('span', '', 'blz. ' + esc(b.b.replace(/[ab]$/, ''))), volgende);
   beeld.appendChild(voet);
   beeld.querySelectorAll('.wb-zie').forEach(a => { a.onclick = () => toonWoordenboek(+a.dataset.b, 0); });
-  if (doelEl) requestAnimationFrame(() => { beeld.scrollTop = Math.max(0, doelEl.offsetTop - 10); });
+  /* de betekenis die in de tekst bedoeld is */
+  const bet = doelEl && nr ? doelEl.querySelectorAll('.wbt-bet')[[...doelEl.querySelectorAll('.wbt-bet b.nr')].findIndex(b => +b.textContent === nr)] : null;
+  if (bet) bet.classList.add('doel');
+  if (doelEl) requestAnimationFrame(() => {
+    const top = bet && bet.offsetTop - doelEl.offsetTop > beeld.clientHeight * 0.5 ? bet.offsetTop - 60 : doelEl.offsetTop - 10;
+    beeld.scrollTop = Math.max(0, top);
+  });
 }
 
 /* van een stam uit woorden.json (of de gok bij eigen tekst) naar het woordenboek */
