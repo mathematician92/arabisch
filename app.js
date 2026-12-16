@@ -2775,7 +2775,6 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     });
     d.appendChild(ar);
     if (zin.nl) d.appendChild(el('div', 'zin-nl', esc(zin.nl)));
-    if (zin.nl && !zin.titel) d.appendChild(vertaalVoorstel(zin));
     p.appendChild(d);
   }
 
@@ -2786,7 +2785,6 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
   for (const id of (tonen.length ? tonen : ids)) {
     const e = lem(id); if (!e) continue;
     const d = el('div', 'deel');
-    d.appendChild(el('div', 'kop', CATS[e.cat].lat + ' — ' + CATS[e.cat].ar));
     const lr = el('div', 'lemma-rij');
     lr.appendChild(el('div', 'lemma-groot ar', esc(e.lemma)));
     const lu = luidspreker(e.lemma);
@@ -2794,28 +2792,21 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     d.appendChild(lr);
     d.appendChild(el('div', 'lemma-nl', esc(e.nl)));
 
-    const pl = plekkenVan(id);
-    if (pl.length) {
-      const g = el('div', 'gezien');
-      g.appendChild(el('span', 'gezien-kop', 'Eerder gezien in'));
-      pl.forEach(x => g.appendChild(el('span', 'pil', esc(x.label))));
-      d.appendChild(g);
+    /* v206: geen labeltjes meer (stamletters, soort, eerder gezien).
+       v208: meervoud staat in het woordenboekvak; alleen zonder eigen trefwoord daar blijft het hier */
+    const wbK = WB.idx && WB.idx.lemma[id];
+    const metWb = !!(wbK && wbK[1] >= 0);
+    if (e.cat !== 'fil' && !metWb && (e.mv || e.ev)) {
+      const dl = el('dl');
+      if (e.mv) { const r = el('div', 'rij'); r.innerHTML = `<dt>meervoud</dt><dd>${esc(e.mv)}</dd>`; dl.appendChild(r); }
+      if (e.ev) {
+        const r = el('div', 'rij');
+        r.innerHTML = `<dt>enkelvoud</dt><dd>${esc(e.ev.lemma)}</dd>`;
+        if (e.ev.id) { r.classList.add('rij-link'); r.onclick = () => toonWoord([e.ev.id], null, null, null, null); }
+        dl.appendChild(r);
+      }
+      d.appendChild(dl);
     }
-    const meta = el('div', 'meta');
-    if (e.root) meta.appendChild(el('span', 'pil', 'stamletters <span class="ar">' + esc(e.root.split('').join(' ')) + '</span>'));
-    if (e.soort) meta.appendChild(el('span', 'pil', '<span class="ar">' + esc(e.soort) + '</span>'));
-    if (e.mv) meta.appendChild(el('span', 'pil', 'meervoud <span class="ar">' + esc(e.mv) + '</span>'));
-    if (e.ev) {
-      const p2 = el(e.ev.id ? 'button' : 'span', 'pil pil-ev', 'enkelvoud <span class="ar">' + esc(e.ev.lemma) + '</span>');
-      if (e.ev.id) p2.onclick = () => toonWoord([e.ev.id], null, null, null, null);
-      meta.appendChild(p2);
-    }
-    /* v197: bij een werkwoord meteen beide tijden, zoals enkelvoud en meervoud */
-    if (e.cat === 'fil' && e.mudari) {
-      meta.appendChild(el('span', 'pil', 'verleden tijd <span class="ar">' + esc(e.madi || e.lemma) + '</span>'));
-      meta.appendChild(el('span', 'pil', 'tegenwoordige tijd <span class="ar">' + esc(e.mudari) + '</span>'));
-    }
-    if (meta.children.length) d.appendChild(meta);
     /* v197: staat het werkwoord in de tekst in de tegenwoordige tijd (of de gebiedende wijs)? zeg dat erbij */
     if (zin && wi != null && e.cat === 'fil' && e.tabel && zin.woorden[wi]) {
       const kaalW = x => (x || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا');
@@ -2838,13 +2829,17 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
     if (e.cat === 'fil') {
       const dl = el('dl');
       const rij = (k, v) => { if (!v) return; const r = el('div', 'rij'); r.innerHTML = `<dt>${k}</dt><dd>${esc(v)}</dd>`; dl.appendChild(r); };
-      rij('verleden tijd', e.madi);
-      rij('tegenwoordige tijd', e.mudari);
-      rij('gebiedende wijs', e.amr);
-      rij('masdar', e.masdar);
-      rij('ism fāʿil', e.faail);
-      rij('ism mafʿūl', e.mafool);
-      d.appendChild(dl);
+      /* v208: tegenwoordige tijd, gebiedende wijs en maṣdar staan in het woordenboekvak.
+         Alleen zonder eigen trefwoord in het woordenboek blijft het hele rijtje staan. */
+      if (!metWb) {
+        rij('verleden tijd', e.madi);
+        rij('tegenwoordige tijd', e.mudari);
+        rij('gebiedende wijs', e.amr);
+        rij('masdar', e.masdar);
+        rij('ism fāʿil', e.faail);
+        rij('ism mafʿūl', e.mafool);
+      }
+      if (dl.children.length) d.appendChild(dl);
       const knop = el('button', 'tabelknop', 'Volledige vervoeging tonen');
       const tabelWrap = el('div');
       tabelWrap.style.display = 'none';
@@ -2857,7 +2852,7 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
       d.appendChild(knop); d.appendChild(tabelWrap);
     }
 
-    if (e.cat === 'ism' && e.root && !e.functie) {
+    if (false && e.cat === 'ism' && e.root && !e.functie) {   /* v206: weg, voor de eenvoud */
       const { van, stam } = werkwoordenBij(e);
       if (van || stam.length) {
         const v = el('div', 'ww-blok');
@@ -2874,8 +2869,10 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
       }
     }
 
-    if (e.root && S.woordenboek[e.root]) {
-      d.appendChild(woordenboekBlok(e));
+    /* v203: het woordenboek als tekst */
+    if (e.root) {
+      const wbd = woordenboekBlok(e, id, zin);
+      if (wbd) d.appendChild(wbd);
     }
 
     p.appendChild(d);
@@ -2885,47 +2882,340 @@ function toonWoord(ids, zin, wi, zinEl, wEl) {
   document.getElementById('sluier').classList.add('aan');
 }
 
-function woordenboekBlok(e) {
-  const wb = S.woordenboek[e.root];
-  const d = el('div', 'deel');
-  const b = el('button', 'knop zacht wb-open', 'Open in woordenboek');
-  b.onclick = () => toonScan(wb);
-  d.appendChild(b);
+/* ---------------- woordenboek als tekst (v203) ----------------
+   In plaats van de scans: het woordenboek staat als tekst in data/wb/.
+   index.js koppelt stammen en lemma's aan een stamblok (en trefwoord), de
+   blokken staan per 100 in blok-NN.js. Het zijn scripts (geen JSON), zodat
+   het ook werkt in de losse woordenschat.html. Pas laden als het nodig is. */
+const WB_DATA = 'd66d93d0';   /* versie van data/wb/, ingevuld bij het bouwen */
+const WB = {
+  idx: null, wacht: null, blokken: new Map(), laden: new Map(), omgekeerd: null,
+  pad() { return (EDITIE && EDITIE.wb) || 'data/wb/'; },
+  script(naam) {
+    return new Promise((ok, mis) => {
+      const s = document.createElement('script');
+      s.src = this.pad() + naam + '?v=' + WB_DATA;   /* nieuwe data = nieuw adres, dus nooit een oude kopie */
+      s.onload = () => { s.remove(); ok(); };
+      s.onerror = () => { s.remove(); mis(new Error('niet geladen: ' + naam)); };
+      document.head.appendChild(s);
+    });
+  },
+  index() {
+    if (this.idx) return Promise.resolve(this.idx);
+    if (!this.wacht) this.wacht = this.script('index.js').then(() => {
+      if (!this.idx) throw new Error('geen index');
+      return this.idx;
+    }).catch(e => { this.wacht = null; throw e; });
+    return this.wacht;
+  },
+  async blok(n) {
+    const idx = await this.index();
+    const f = Math.floor(n / idx.n);
+    if (!this.blokken.has(f)) {
+      if (!this.laden.has(f)) this.laden.set(f, this.script('blok-' + String(f).padStart(2, '0') + '.js')
+        .finally(() => this.laden.delete(f)));
+      await this.laden.get(f);
+      if (!this.blokken.has(f)) throw new Error('blok ontbreekt');
+    }
+    return this.blokken.get(f)[n - f * idx.n];
+  },
+  /* de stam bij een blok, voor de kop van het scherm */
+  stamNaam(bi, b) {
+    if (!this.omgekeerd) {
+      this.omgekeerd = new Map();
+      for (const [r, n] of Object.entries(this.idx.stam)) if (!this.omgekeerd.has(n)) this.omgekeerd.set(n, r);
+    }
+    const r = this.omgekeerd.get(bi);
+    if (r) return (this.idx.wortel && this.idx.wortel[r]) || r;
+    return b.e[0].k.replace(/[ً-ْٰ]/g, '');
+  },
+};
+window.wbIndex = d => { WB.idx = d; };
+window.wbBlok = (f, lijst) => { WB.blokken.set(f, lijst); };
+
+/* v211/v212: woordsoorten met een eigen kleur (Montessori-kleuren) */
+const WB_KLEUR = { 'zn.': 'zn', 'ww.': 'ww', 'bn.': 'bn', 'lidw.': 'lidw', 'vnw.': 'vnw', 'telw.': 'telw',
+  'bw.': 'bw', 'voorz.': 'voorz', 'voegw.': 'voegw', 'tussenw.': 'tussenw',
+  'part.': 'voorz' };   /* v215: partikel groen, net als het voorzetsel (ḥarf) */
+function wbSoortLabel(s) {
+  const k = WB_KLEUR[s];
+  /* v212: alleen de kleur, geen vorm */
+  return `<span class="wbt-soort${k ? ' ' + k : ''}">${WB_SOORT[s] || s}</span>`;
+}
+const WB_SOORT = { 'zn.': 'zelfstandig nw.', 'ww.': 'werkwoord', 'bn.': 'bijvoeglijk nw.', 'bw.': 'bijwoord', 'part.': 'partikel',
+  'afk.': 'afkorting', 'voorz.': 'voorzetsel', 'voegw.': 'voegwoord', 'vnw.': 'voornaamwoord', 'telw.': 'telwoord',
+  'tussenw.': 'tussenwerpsel', 'lidw.': 'lidwoord' };
+
+/* tekst uit het woordenboek naar html: <ar>, <i>, <n> en 'zie …' */
+function wbTekst(x, zie, nummers) {
+  let h = x.replace(/(<i>\s*zie\s*<\/i>\s*)<ar>([^<]+)<\/ar>/g, (m, voor, a) => voor + '<bdi class="ar" dir="rtl">' +
+    a.split(/([,،]\s*)/).map(w => zie && zie[w.trim()] != null ? `<a class="wb-zie" data-b="${zie[w.trim()]}">${w}</a>` : w).join('') + '</bdi>');
+  h = h.replace(/<ar>([^<]*)<\/ar>/g, (m, a) => '<bdi class="ar" dir="rtl">' + a + '</bdi>');
+  const delen = h.split(/<n>(\d+)<\/n>/);
+  if (delen.length === 1) return h;
+  let uit = delen[0];
+  for (let i = 1; i < delen.length; i += 2)
+    uit += nummers === false ? ` <b class="nr-los">${delen[i]}</b> ${delen[i + 1]}`
+      : `<span class="wbt-bet"><b class="nr">${delen[i]}</b>${delen[i + 1]}</span>`;
+  return uit;
+}
+
+/* het stuk tussen de strepen: tegenwoordige tijd, maṣdar, meervoud … */
+function wbTussen(t) {
+  if (!t || !t.length) return '';
+  return '<div class="wbt-tussen">' + t.map(([l, v]) => v
+    ? `<span class="wbt-t"><span class="l">${wbTekst(l)}</span> ${wbTekst(v)}</span>`
+    : `<span class="wbt-t"><span class="l">${wbTekst(l)}</span></span>`).join('<span class="punt"> · </span>') + '</div>';
+}
+
+function wbKop(e) {
+  return `<span class="ar">${e.k}</span>` + (e.h ? `<sup class="wbt-hom">${e.h}</sup>` : '') +
+    (e.a ? `<span class="wbt-ook">ook <span class="ar">${e.a.join('، ')}</span></span>` : '');
+}
+
+/* het kleine vak in de woordpopup */
+/* de tekst van betekenis nr (zonder het algemene stuk ervoor) */
+function wbBetekenis(x, nr) {
+  const d = x.split(/<n>(\d+)<\/n>/);
+  for (let i = 1; i < d.length; i += 2) if (+d[i] === nr) return '<n>' + nr + '</n>' + d[i + 1];
+  return x;
+}
+
+/* staat in de zin een naam die het woordenboek bij dit woord noemt (صالِح → Salih)? */
+const wbNaamKaal = w => w.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+const wbMedeklinkers = w => wbNaamKaal(w).replace(/[aeiouy]/g, '');
+function wbNaamKeuze(id, zin) {
+  const lijst = WB.idx && WB.idx.namen && WB.idx.namen[id];
+  if (!lijst || !zin || !zin.nl) return null;
+  const inZin = (zin.nl.match(/[A-ZÀ-Þ][\wÀ-ÿ‘’'ʿʾ-]+/g) || []).map(wbMedeklinkers).filter(w => w.length >= 2);
+  for (const [bi, ii, nr, namen] of lijst)
+    if (namen.some(n => { const m = wbMedeklinkers(n); return m.length >= 2 && inZin.some(w => w === m && wbNaamKaal(n)[0] === w[0]); }))
+      return [bi, ii, 2, nr];
+  return null;
+}
+
+/* v208: de vormen staan alleen nog in het woordenboekvak.
+   Werkwoord: tegenwoordige tijd, gebiedende wijs, maṣdar (en wat het boek verder heeft).
+   Naamwoord: alles wat tussen de strepen staat (meervoud enz.).
+   Heeft het boek een vorm niet, dan nemen we hem uit de woordenlijst. */
+const wbSkelet = x => (x || '').replace(/<[^>]+>/g, '').replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').trim();
+function wbTussenNieuw(t, e) {
+  const ar = v => '<ar>' + esc(v) + '</ar>';
+  const lijst = (t || []).filter(([l]) => l !== 'klinker tegenwoordige tijd');
+  if (e.cat === 'fil') {
+    const pak = naam => { const i = lijst.findIndex(([l]) => l === naam); return i < 0 ? null : lijst.splice(i, 1)[0]; };
+    /* v213: de tegenwoordige tijd uit de woordenlijst, zodat het vak altijd klopt met de volledige vervoeging
+       (bij 34 van de 41 verschillen had de woordenlijst gelijk); het boek alleen als de woordenlijst niets heeft */
+    const boekTt = pak('tegenwoordige tijd');
+    const tt = e.mudari ? ['tegenwoordige tijd', ar(e.mudari)] : boekTt;
+    const gw = e.amr ? ['gebiedende wijs', ar(e.amr)] : null;
+    const ms = pak('maṣdar') || (e.masdar ? ['maṣdar', ar(e.masdar)] : null);
+    return [tt, gw, ms].filter(Boolean).concat(lijst);
+  }
+  if (e.mv && !lijst.some(([l]) => /meervoud/.test(l))) lijst.unshift(['meervoud', ar(e.mv)]);
+  return lijst;
+}
+
+function wbKortHtml(b, ii, stam, nr, lem) {
+  if (ii < 0) {
+    return `<span class="lbl">Woordenboek · stam <span class="ar">${esc(stam)}</span></span>` +
+      `<div class="wb-kort-t klein">Dit woord staat niet als eigen trefwoord in het woordenboek; je vindt het bij de woorden van deze stam.</div>`;
+  }
+  const e = b.e[ii];
+  /* het trefwoord alleen noemen als het anders is dan het woord bovenaan (bijv. enkelvoud bij een meervoud) */
+  const ander = wbSkelet(e.k) !== wbSkelet(lem.lemma);
+  return `<span class="lbl">Woordenboek${ander ? ` · <span class="ar">${e.k}</span>` : ''}</span>` +
+    wbTussen(wbTussenNieuw(e.t, lem)) + `<div class="wb-kort-t">${wbTekst(nr ? wbBetekenis(e.x, nr) : e.x, null, false)}</div>`;
+}
+
+/* v215: vangnet voor woorden die er na het bouwen van de index bij kwamen (nieuwe lessen):
+   zoek het stamblok via de stamletters en daarin het trefwoord dat precies zo geschreven is */
+let WB_ZONDER = null;
+function wbIsNieuw(e, id, ix) {
+  if (!ix || ix.lemma[id] || !e.root || e.soort === 'اسم علم' || ix.stam[e.root] == null) return false;
+  if (!WB_ZONDER) WB_ZONDER = new Set(ix.zonder || []);
+  return !WB_ZONDER.has(id);
+}
+async function wbZoekNieuw(e, ix) {
+  const bi = ix.stam[e.root], b = await WB.blok(bi), doel = vormSleutel(e.lemma);
+  const passend = b.e.map((x, i) => [x, i]).filter(([x]) => [x.k, ...(x.a || [])].some(v => vormSleutel(v) === doel));
+  const zelfde = passend.filter(([x]) => (x.s === 'ww.') === (e.cat === 'fil'));
+  const kies = zelfde.length === 1 ? zelfde : passend.length === 1 ? passend : [];
+  return kies.length ? [bi, kies[0][1], 1] : [bi, -1, 0];
+}
+
+function woordenboekBlok(e, id, zin) {
+  const idx = WB.idx;
+  const k = idx && idx.lemma[id];
+  if (idx && !k && !wbIsNieuw(e, id, idx)) return null;   /* staat niet in het woordenboek */
+  const d = el('div', 'deel wb-deel');
+  const vak = el('div', 'wb-kort', '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Laden…</div>');
+  d.append(vak);
+  (async () => {
+    const ix = await WB.index();
+    let kk = wbNaamKeuze(id, zin) || ix.lemma[id];
+    if (!kk && wbIsNieuw(e, id, ix)) kk = await wbZoekNieuw(e, ix);
+    if (!kk) { d.remove(); return; }
+    const [bi, ii, , nr] = kk;
+    const b = await WB.blok(bi);
+    vak.innerHTML = wbKortHtml(b, ii, WB.stamNaam(bi, b), nr, e) + '<div class="wb-meer">Meer in het woordenboek ›</div>';
+    vak.classList.add('tik');
+    vak.setAttribute('role', 'button');
+    vak.onclick = () => toonWoordenboek(bi, ii, false, nr);
+  })().catch(() => {
+    vak.innerHTML = '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
+  });
   return d;
 }
 
-function toonScan(wb) {
+/* v217: zoeken in het woordenboek vanuit de woordenlijst, alleen als je eigen woorden niets opleveren.
+   Arabisch: via de geraden stam (zoals bij eigen tekst). Nederlands: in de betekenissen van het hele
+   woordenboek; de blokken worden één keer geladen en daarna uit de kast gehaald. */
+const WB_ARAB = /[ء-ي]/;
+function wbZoekLeeg(q) {
+  const d = el('div', 'leeg');
+  d.appendChild(el('div', '', 'Niet in je woorden.'));
+  const k = el('button', 'knop zacht', 'Zoeken in het woordenboek ›');
+  k.style.marginTop = '10px';
+  k.onclick = () => wbZoekPaneel(q.trim());
+  d.appendChild(k);
+  return d;
+}
+async function wbZoekPaneel(q) {
+  const p = document.getElementById('paneelInhoud');
+  p.innerHTML = '';
+  if (vorigActief) { vorigActief.classList.remove('actief'); vorigActief = null; }
+  const d = el('div', 'deel');
+  p.appendChild(d);
+  document.getElementById('paneel').classList.add('aan');
+  document.getElementById('sluier').classList.add('aan');
+  const fout = () => { d.appendChild(el('div', 'wb-kort-t klein', 'Het woordenboek kon niet geladen worden. Heb je internet?')); };
+  let ix;
+  try { ix = await WB.index(); } catch (e) { fout(); return; }
+  if (WB_ARAB.test(q)) {
+    d.appendChild(el('div', 'lemma-groot ar', esc(q)));
+    const wb = etWoordenboek(q);
+    if (wb) etWoordenboekVak(q, wb, d);
+    else d.appendChild(el('div', 'wb-kort-t klein', 'Bij dit woord vond ik geen stam in het woordenboek.'));
+    return;
+  }
+  d.appendChild(el('div', 'lemma-nl', '<b>' + esc(q) + '</b> in het woordenboek'));
+  const st = el('div', 'wb-kort-t klein', 'Zoeken…');
+  d.appendChild(st);
+  const re = new RegExp('(^|[^a-zà-ÿ])' + q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-zà-ÿ])', 'i');
+  const treffers = [];
+  const bestanden = Math.ceil(ix.aantal / ix.n);
+  for (let f = 0; f < bestanden; f++) {
+    if (!d.isConnected) return;                       /* paneel dicht: stoppen */
+    st.textContent = 'Zoeken… ' + Math.round(f / bestanden * 100) + '%';
+    try { await WB.blok(f * ix.n); } catch (e) { fout(); return; }
+    (WB.blokken.get(f) || []).forEach((b, j) => b.e.forEach((x, i) => {
+      const tekst = x.x.replace(/<ar>[^<]*<\/ar>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!re.test(tekst)) return;
+      const begin = re.test(tekst.replace(/^\d+\s*/, '').split(/[;,(]/)[0]);
+      treffers.push([begin ? 0 : 1, f * ix.n + j, i, x, tekst]);
+    }));
+  }
+  st.remove();
+  if (!treffers.length) { d.appendChild(el('div', 'wb-kort-t klein', 'Niets gevonden in het woordenboek.')); return; }
+  treffers.sort((a, b) => a[0] - b[0]);
+  const max = 30;
+  const lijst = el('div', 'wb-kort');
+  lijst.appendChild(el('span', 'lbl', treffers.length > max ? `De eerste ${max} van ${treffers.length}` : `${treffers.length} gevonden`));
+  for (const [, bi, i, x, tekst] of treffers.slice(0, max)) {
+    const vol = tekst.replace(/\[[^\]]*\]/g, '').trim(), kort = vol.length > 70 ? vol.slice(0, 70).replace(/[\s(«,;]+\S*$/, '') + ' …' : vol;
+    const r = el('button', 'wb-mog', `<span class="ar">${x.k}</span> <span class="wbt-soort${WB_KLEUR[x.s] ? ' ' + WB_KLEUR[x.s] : ''}">${WB_SOORT[x.s] || x.s || ''}</span> <span class="klein">${esc(kort)}</span>`);
+    r.onclick = () => toonWoordenboek(bi, i);
+    lijst.appendChild(r);
+  }
+  d.appendChild(lijst);
+}
+
+/* het hele stamblok */
+async function toonWoordenboek(bi, ii, benaderd, nr) {
   const ov = document.getElementById('scan');
   const beeld = document.getElementById('scanBeeld');
-  document.getElementById('scanTitel').innerHTML =
-    `<span class="ar">${esc(wb.wortel)}</span>`;
+  const titel = document.getElementById('scanTitel');
+  beeld.className = 'scan-beeld wbt';
+  beeld.innerHTML = '<div class="scan-fout">Laden…</div>';
+  ov.classList.add('aan');
+  let b;
+  try { b = await WB.blok(bi); } catch (err) {
+    beeld.innerHTML = '<div class="scan-fout">Het woordenboek kon niet geladen worden. Heb je internet?</div>';
+    return;
+  }
+  titel.innerHTML = `Woordenboek · stam <span class="ar">${esc(WB.stamNaam(bi, b))}</span>`;
   beeld.innerHTML = '';
   beeld.scrollTop = 0;
-
-  wb.paginas.forEach((p, i) => {
-    const vak = el('div', 'scan-pagina');
-    const img = new Image();
-    img.alt = 'Woordenboekpagina ' + p;
-    img.loading = i < 2 ? 'eager' : 'lazy';
-    img.onerror = () => {
-      vak.innerHTML = EDITIE ? '<div class="scan-fout">Deze bladzijde kon niet geladen worden. Heb je internet?</div>' : `<div class="scan-fout">Scan <code>${p}.jpg</code> ontbreekt in de map <code>page/</code>.</div>`;
-    };
-    /* rood streepje op de regel waar het lemma begint */
-    if (i === 0 && wb.totaal > 1) {
-      img.onload = () => {
-        const merk = el('div', 'scan-merk');
-        merk.style.top = (100 * wb.regel / wb.totaal) + '%';
-        vak.appendChild(merk);
-        const y = vak.offsetTop + img.offsetHeight * (wb.regel / wb.totaal)
-                  - beeld.clientHeight * 0.18;
-        beeld.scrollTop = Math.max(0, y);
-      };
-    }
-    img.src = ((EDITIE && EDITIE.page) || 'page/') + p + '.jpg';
-    vak.appendChild(img);
-    beeld.appendChild(vak);
+  if (benaderd) beeld.appendChild(el('div', 'wbt-noot', 'Deze stam staat niet precies zo in het woordenboek. Dit is de plek waar hij zou staan; blader eventueel verder.'));
+  beeld.appendChild(el('div', 'wbt-stam', 'Alle woorden van deze stam'));
+  let doelEl = null;
+  b.e.forEach((e, i) => {
+    const d = el('div', 'wbt-item' + (i === ii ? ' doel' : ''),
+      `<div class="wbt-kop">${wbKop(e)}${wbSoortLabel(e.s)}</div>` +
+      wbTussen(e.t) + `<div class="wbt-tekst">${wbTekst(e.x, e.z)}</div>`);
+    if (i === ii) doelEl = d;
+    beeld.appendChild(d);
   });
-  ov.classList.add('aan');
+  const voet = el('div', 'wbt-voet');
+  const vorige = el('button', '', '‹ Vorige stam'), volgende = el('button', '', 'Volgende stam ›');
+  vorige.disabled = bi <= 0; volgende.disabled = bi >= WB.idx.aantal - 1;
+  vorige.onclick = () => toonWoordenboek(bi - 1, -1);
+  volgende.onclick = () => toonWoordenboek(bi + 1, -1);
+  voet.append(vorige, el('span', '', 'blz. ' + esc(b.b.replace(/[ab]$/, ''))), volgende);
+  beeld.appendChild(voet);
+  beeld.querySelectorAll('.wb-zie').forEach(a => { a.onclick = () => toonWoordenboek(+a.dataset.b, 0); });
+  /* de betekenis die in de tekst bedoeld is */
+  const bet = doelEl && nr ? doelEl.querySelectorAll('.wbt-bet')[[...doelEl.querySelectorAll('.wbt-bet b.nr')].findIndex(b => +b.textContent === nr)] : null;
+  if (bet) bet.classList.add('doel');
+  if (doelEl) requestAnimationFrame(() => {
+    const top = bet && bet.offsetTop - doelEl.offsetTop > beeld.clientHeight * 0.5 ? bet.offsetTop - 60 : doelEl.offsetTop - 10;
+    beeld.scrollTop = Math.max(0, top);
+  });
+}
+
+/* de gok bij eigen tekst ({ r, blok, benaderd }) openen */
+function wbOpenStam(x) {
+  if (x && x.blok != null) toonWoordenboek(x.blok, -1, !!x.benaderd);
+}
+
+/* v215: eigen tekst — zelf het trefwoord zoeken in het stamblok dat de app gokt.
+   Eén treffer: het vak zoals bij de lesteksten. Twee tot vier: een korte keuzelijst.
+   Geen: alleen de knop naar het stamblok, zoals eerst. */
+const etKaal = s => (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي');   /* ة blijft ة: anders lijkt het op het achtervoegsel ـه */
+function etVarianten(woord) {
+  const w = etKaal(woord), uit = new Set([w]);
+  for (const p of ['وال', 'فال', 'بال', 'كال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل']) if (w.startsWith(p) && w.length - p.length >= 2) uit.add(w.slice(p.length));
+  for (const x of [...uit]) for (const q of ['هما', 'كما', 'هم', 'هن', 'كم', 'كن', 'نا', 'ها', 'ه', 'ك', 'ي'])
+    if (x.endsWith(q) && x.length - q.length >= 3) { const r = x.slice(0, -q.length); uit.add(r); if (r.endsWith('ت')) uit.add(r.slice(0, -1) + 'ة'); }
+  return uit;
+}
+function etWoordenboekVak(woord, wb, d) {
+  const vak = el('div', 'wb-kort', '<span class="lbl">Woordenboek</span><div class="wb-kort-t klein">Zoeken…</div>');
+  const knop = el('button', 'knop zacht wb-open', 'Meer in het woordenboek');
+  knop.onclick = () => wbOpenStam(wb);
+  if (wb.benaderd) { d.appendChild(knop); return; }
+  d.append(vak, knop);
+  WB.blok(wb.blok).then(b => {
+    const varianten = etVarianten(woord);
+    const vormen = x => [x.k, ...(x.a || []), ...(x.t || []).filter(([l]) => /meervoud|vrouwelijk|enkelvoud|eenheid/.test(l))
+      .flatMap(([, v]) => (v || '').replace(/<\/?ar>/g, '').split(/\s*[،,]\s*/))];
+    const treffers = b.e.map((x, i) => [x, i]).filter(([x]) => vormen(x).some(v => v && varianten.has(etKaal(v))));
+    if (treffers.length === 1) {
+      const [x, i] = treffers[0];
+      vak.innerHTML = wbKortHtml(b, i, WB.stamNaam(wb.blok, b), 0, { lemma: woord }) + '<div class="wb-meer">Meer in het woordenboek ›</div>';
+      vak.classList.add('tik'); vak.onclick = () => toonWoordenboek(wb.blok, i);
+      knop.remove();
+    } else if (treffers.length >= 2 && treffers.length <= 4) {
+      vak.innerHTML = '<span class="lbl">Woordenboek · dit kan zijn</span>';
+      for (const [x, i] of treffers) {
+        const kort = x.x.replace(/<n>\d+<\/n>/g, '').replace(/<ar>[^<]*<\/ar>|<[^>]+>/g, '').replace(/\[[^\]]*\]/g, '').trim().split(/[;(]/)[0].slice(0, 48);
+        const r = el('button', 'wb-mog', `<span class="ar">${x.k}</span> <span class="wbt-soort${WB_KLEUR[x.s] ? ' ' + WB_KLEUR[x.s] : ''}">${WB_SOORT[x.s] || x.s}</span> <span class="klein">${esc(kort)}</span>`);
+        r.onclick = () => toonWoordenboek(wb.blok, i);
+        vak.appendChild(r);
+      }
+    } else vak.remove();
+  }).catch(() => vak.remove());
 }
 
 function vervoegTabel(e) {
@@ -3658,6 +3948,8 @@ const BK_OEF = {
   gat:     { naam: 'Open plek', kort: 'Zet het woord terug in de zin', opdr: 'Welk woord hoort op de open plek in de zin?' },
   ww:      { naam: 'Werkwoordvormen', kort: 'Welke vorm is het?', opdr: 'Kies de goede vorm van het werkwoord.' },
   stam:    { naam: 'Stamletters', kort: 'Welke letters vormen de stam?', opdr: 'Wat zijn de stamletters van het woord?' },
+  mv:      { naam: 'Meervoud', kort: 'Wat is het meervoud?', opdr: 'Kies het goede meervoud van het woord.' },
+  fam:     { naam: 'Woordfamilie', kort: 'Welke woorden horen bij elkaar?', opdr: 'Welk woord heeft dezelfde stamletters?' },
   zb:      { naam: 'Zinnen bouwen', kort: 'Zet de woorden in de goede volgorde', opdr: 'Tik de Arabische woorden in de goede volgorde.' },
   begrip:  { naam: 'Zinnen begrijpen', kort: 'Welke vertaling hoort erbij? Wat komt eerst?', opdr: 'Lees de zin uit de tekst en kies de goede vertaling.' },
   luister: { naam: 'Luister en kies', kort: 'Hoor een zin en kies de betekenis', opdr: 'Luister naar een zin uit de tekst. Wat betekent hij?' },
@@ -3761,6 +4053,11 @@ function bkMaak() {
   if (ww.length >= 3) voeg('ww', ww.map(id => ({ id })));
   const st = eerst(stamWoorden()).slice(0, 6);
   if (st.length >= 3) voeg('stam', st.map(id => ({ id })));
+  /* v214: meervoud en woordfamilie */
+  const mvw = eerst(mvWoorden()).filter(id => mvVraag(id)).slice(0, 6);
+  if (mvw.length >= 3) voeg('mv', mvw.map(id => ({ id })));
+  const famw = eerst(famWoorden()).filter(id => famVraag(id)).slice(0, 6);
+  if (famw.length >= 3) voeg('fam', famw.map(id => ({ id })));
 
   /* 6. zinnen bouwen */
   voeg('zb', meng(zbZinnen()).slice(0, 5).map(zi => ({ zi })));
@@ -3898,6 +4195,10 @@ function bkVraag(o, it) {
   if (o.soort === 'gat') return gatVraag(it.id) || bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
   if (o.soort === 'ww') { const q = wwVraag(it.id); return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' }); }
   if (o.soort === 'stam') return Object.assign({ optAr: true, ar: true }, stamVraag(it.id));
+  if (o.soort === 'mv' || o.soort === 'fam') {
+    const q = o.soort === 'mv' ? mvVraag(it.id) : famVraag(it.id);
+    return q ? Object.assign({ optAr: true, ar: true }, q) : bkVraag({ soort: 'ovh' }, { id: it.id, r: 'a' });
+  }
   if (o.soort === 'begrip' && it.t === 'o') {
     return { soort: 'volg', kop: 'Wat komt eerst?', zis: it.zis, volg: meng(it.zis), gekozen: [] };
   }
@@ -3920,10 +4221,14 @@ function bkUitleg(o, v, juist) {
   if (v.e || v.id) {
     const e = v.e || lem(v.id);
     let h = kop + `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
+    /* v214: meervoud en woordfamilie, met wat het woordenboek nog meer als goed geeft */
+    if (o.soort === 'mv') return h + `<div><span class="klein">meervoud</span> <span class="ar">${esc(e.mv)}</span></div>` + ookRegel(e, 'mv');
+    if (o.soort === 'fam') return kop + famRegel(e);
     if (o.soort === 'ww') {
       const regels = [['الماضي', e.madi || e.lemma], ['المضارع', e.mudari], ['الأمر', e.amr], ['المصدر', e.masdar], ['اسم الفاعل', e.faail], ['اسم المفعول', e.mafool]].filter(r => r[1]);
-      if (inRoute()) return kop + '<div class="bk-vormen">' + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + '</div>';
-      return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('');
+      const ook = ookRegel(e, 'mudari') + ookRegel(e, 'masdar');
+      if (inRoute()) return kop + '<div class="bk-vormen">' + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + '</div>' + ook;
+      return kop + regels.map(([k, w]) => `<div><span class="klein">${k}</span> <span class="ar">${esc(w)}</span></div>`).join('') + ook;
     }
     if (e.root && !inRoute()) h += ` <span class="klein">stam <span class="ar">${esc(e.root.split('').join(' '))}</span></span>`;
     if (o.soort === 'ovh') {
@@ -4854,7 +5159,8 @@ function vormKeuzes(e, veld) {
   const goed = e[veld];
   const echt = new Set([e.lemma, e.madi, e.mudari, e.amr, e.masdar, e.faail, e.mafool].filter(Boolean));
   const uit = [];
-  const voeg = x => { if (x && x !== goed && !uit.includes(x)) uit.push(x); };
+  /* v214: een vorm die het woordenboek ook goed rekent, is nooit een foute keuze */
+  const voeg = x => { if (x && x !== goed && !uit.includes(x) && !ookGoed(e, veld, x)) uit.push(x); };
   if (veld === 'masdar' || veld === 'faail' || veld === 'mafool') {
     for (const v of meng(['masdar', 'faail', 'mafool'])) if (v !== veld) voeg(e[v]);
     for (const x of meng(stamVarianten(goed, veld))) voeg(x);
@@ -4902,6 +5208,137 @@ function stamVraag(id) {
   return { id, e, kop: 'Wat zijn de stamletters?', tekst: e.lemma, sub: e.nl, goed: sp(goed),
            opties: meng([sp(goed), ...uit.map(sp)]) };
 }
+/* ---------------- v214: oefeningen met het woordenboek ----------------
+   e.ook (uit het woordenboek, in woorden.json) = wat het boek nog meer als juist
+   geeft: { mudari: [...], masdar: [...], mv: [...] }. Zo'n vorm mag nooit als
+   foute keuze verschijnen. Daarnaast twee nieuwe oefeningen: Meervoud en
+   Woordfamilie. */
+
+/* vergelijkbare vorm: zonder eind-klinker/tanwin, lange klinkers en sukun gelijkgetrokken */
+function vormSleutel(s) {
+  s = (s || '').trim().replace(/ٱ/g, 'ا').replace(/ـ/g, '');
+  s = s.replace(/ّ([ً-ِ])/g, '$1ّ');
+  if (s.replace(/[ً-ْ]/g, '').length > 3) s = s.replace(/(ًا|اً)$/, '');   /* niet bij إذاً */
+  s = s.replace(/ٍ$/, 'ي').replace(/[ًٌٍ]/g, '');   /* باقٍ = باقي */
+  s = s.replace(/[َُِْ]$/, '').replace(/[َُِْ](ّ?)$/, '$1');
+  s = s.replace(/[َُِ](?=ّ)/g, '');
+  s = s.replace(/َ(?=[اىة])/g, '').replace(/ِي/g, 'ي').replace(/ُو/g, 'و');
+  return s.replace(/[ْٰ]/g, '').replace(/^ا[َُِ]/, 'ا').replace(/إِ/g, 'إ');   /* het boek schrijft إ zonder kasra */
+}
+/* is x (ook) een goede vorm van dit veld van e? */
+function ookGoed(e, veld, x) {
+  const k = vormSleutel(x);
+  return [e[veld], ...((e.ook && e.ook[veld]) || [])].some(v => v && vormSleutel(v) === k);
+}
+/* 'ook goed: …' voor onder een antwoord */
+function ookRegel(e, veld) {
+  const o = e.ook && e.ook[veld];
+  return o && o.length ? `<div class="klein ook-goed">ook goed: <span class="ar">${o.map(esc).join('، ')}</span></div>` : '';
+}
+
+/* ---- Meervoud ---- */
+const MV_PATRONEN = [
+  'أَ1ْ2َا3ٌ', '1ُ2ُو3ٌ', '1ُ2ُ3ٌ', '1ِ2َا3ٌ', 'أَ1ْ2ِ3َةٌ', '1ُ2َ3َاءُ', '1ُ2َّا3ٌ',
+  '1َوَا2ِ3ُ', '1َ2َائِ3ُ', 'أَ1ْ2ُ3ٌ', '1ِ2ْ3َانٌ', '1َ2ْ3َى', 'أَ1ْ2ِ3َاءُ',
+];
+/* niet bij een klankmeervoud op ‑ون (صَالِحُونَ): dat is geen kunst, en het gebroken meervoud (صُلَحَاءُ) is vaak óók goed */
+const mvWoorden = () => lesWoorden().filter(i => { const e = lem(i); return e.cat === 'ism' && e.mv && !e.ev && !e.functie && !/\s/.test(e.mv) && !/و\u0646[\u064E]?$/.test(e.mv); });
+function mvVraag(id) {
+  const e = lem(id), goed = e.mv;
+  const uit = [];
+  const voeg = x => { if (x && !ookGoed(e, 'mv', x) && vormSleutel(x) !== vormSleutel(e.lemma) && !uit.some(u => vormSleutel(u) === vormSleutel(x))) uit.push(x); };
+  /* echte meervoudspatronen op dezelfde stamletters (alleen bij een gewone stam van drie letters) */
+  const r = [...(e.root || '')];
+  if (r.length === 3 && !r.some(c => 'اويءىأإؤئ'.includes(c)) && r[1] !== r[2])
+    for (const p of meng(MV_PATRONEN.slice())) voeg(p.replace('1', r[0]).replace('2', r[1]).replace('3', r[2]));
+  /* het klankmeervoud op ‑ات, waar dat juist níet hoort (niet bij woorden op ة of deelwoorden) */
+  if (!/ة[ً-ْ]*$/.test(e.lemma) && !/فاعل|مفعول|صفة/.test(e.soort || '')) {
+    const stam = e.lemma.replace(/[ً-ْ]+$/, '');
+    voeg(stam + 'َاتٌ');
+  }
+  /* aanvullen met meervouden van andere woorden met dezelfde soort uitgang */
+  if (uit.length < 3) for (const x of afleiders(id, a => (a.mv && !/\s/.test(a.mv)) ? a.mv : null, 6)) voeg(x);
+  if (uit.length < 3) return null;
+  const opties = meng([goed, ...meng(uit).slice(0, 3)]);
+  return { id, e, kop: 'Wat is het meervoud?', tekst: e.lemma, sub: e.nl, goed, opties };
+}
+
+/* ---- Woordfamilie ---- */
+const famKaal = s => (s || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+/* een gewoon woord: geen ḥarf, geen eigennaam, niet met al- */
+const famGewoon = a => a && a.cat !== 'harf' && !a.functie && a.soort !== 'اسم علم' && !/^ال/.test(famKaal(a.lemma));
+const famVan = e => Object.keys(S.lemmas).filter(x => { const a = lem(x); return famGewoon(a) && a.root === e.root && a.id !== e.id && famKaal(a.lemma) !== famKaal(e.lemma); });
+const famWoorden = () => lesWoorden().filter(i => { const e = lem(i); return e.root && e.root.length >= 3 && famGewoon(e) && famVan(e).length; });
+function famVraag(id) {
+  const e = lem(id);
+  const fam = famVan(e);
+  if (!fam.length) return null;
+  const kaal = s => (s || '').replace(/[ً-ْٰـ]/g, '');
+  const rl = [...e.root];
+  const deelt = a => { const ar = [...(a.root || '')]; return rl.filter((c, i) => ar[i] === c).length; };
+  /* bekende woorden (uit dit boek) eerst */
+  const boekVan = x => (lem(x).komt || []).some(s => s.startsWith(S.boek + '-'));
+  const kies = ids => { const b = ids.filter(boekVan); return meng(b.length ? b : ids)[0]; };
+  const andere = Object.keys(S.lemmas).filter(x => { const a = lem(x); return famGewoon(a) && a.root && a.root !== e.root; });
+  /* variant 1: welk werkwoord heeft dezelfde stamletters als dit naamwoord? */
+  const ww = fam.filter(x => lem(x).cat === 'fil');
+  if (e.cat === 'ism' && ww.length && Math.random() < 0.5) {
+    const g = lem(kies(ww));
+    const pool = andere.filter(x => lem(x).cat === 'fil');
+    const uit = [];
+    for (const n of [2, 1, 0]) for (const x of meng(pool.filter(x => deelt(lem(x)) === n))) {
+      if (uit.length >= 3) break;
+      const l = lem(x).lemma; if (!uit.includes(l) && l !== g.lemma) uit.push(l);
+    }
+    if (uit.length === 3) return { id, e, fam: true, kop: 'Welk werkwoord heeft dezelfde stamletters?', tekst: e.lemma, sub: e.nl, goed: g.lemma, opties: meng([g.lemma, ...uit]) };
+  }
+  /* variant 2: welk woord hoort bij dezelfde familie? De foute keuzes lijken erop (zelfde soort, lengte, beginletter) */
+  const g = lem(kies(fam));
+  const gk = kaal(g.lemma);
+  const lijkt = a => a.cat === g.cat && Math.abs(kaal(a.lemma).length - gk.length) <= 1;
+  const uit = [];
+  const neem = f => { for (const x of meng(andere.filter(x => f(lem(x))))) { if (uit.length >= 3) return; const l = lem(x).lemma; if (!uit.includes(l) && l !== g.lemma && l !== e.lemma) uit.push(l); } };
+  neem(a => lijkt(a) && kaal(a.lemma)[0] === gk[0] && deelt(a) <= 1);
+  neem(a => lijkt(a) && deelt(a) <= 1);
+  neem(a => a.cat === g.cat);
+  if (uit.length < 3) return null;
+  return { id, e, fam: true, kop: 'Welk woord hoort bij dezelfde familie?', tekst: e.lemma, sub: e.nl, goed: g.lemma, opties: meng([g.lemma, ...uit]) };
+}
+/* de familie onder het antwoord */
+function famRegel(e) {
+  const fam = [e.id, ...famVan(e)].slice(0, 6).map(lem);
+  return `<div class="fam-rij"><span class="klein">familie <span class="ar">${esc(e.root.split('').join(' '))}</span></span>` +
+    fam.map(a => `<span class="fam-w"><span class="ar">${esc(a.lemma)}</span> <span class="klein">${esc((a.nl || '').split(/[;,]/)[0])}</span></span>`).join('') + '</div>';
+}
+
+/* ---- v215: herhaling met vormen ----
+   Een woord dat je al eens goed herhaalde (bakje 2 of verder) krijgt soms een vraag naar een vorm:
+   bij een werkwoord de tegenwoordige tijd of de maṣdar, bij een naamwoord het meervoud. */
+function hhVormKan(id) {
+  const e = lem(id);
+  if (!e || hhLees(id).bak < 2) return false;
+  if (e.cat === 'fil') return !!(e.mudari || e.masdar);
+  return e.cat === 'ism' && !!e.mv && !e.ev && !/\s/.test(e.mv) && !/ون[َ]?$/.test(e.mv);
+}
+function hhVormVraag(id) {
+  const e = lem(id);
+  try {
+    if (e.cat === 'fil') {
+      const velden = [['mudari', 'de tegenwoordige tijd', 'المضارع'], ['masdar', 'de maṣdar', 'المصدر']].filter(([v]) => e[v]);
+      for (const [veld, naam, ar] of meng(velden)) {
+        const uit = vormKeuzes(e, veld);
+        if (uit) return { kop: 'Wat is ' + naam + '?', tekst: e.lemma, sub: e.nl, ar: true, optAr: true, goed: e[veld], opties: meng([e[veld], ...uit]),
+          uitleg: `<div><span class="klein">${ar}</span> <span class="ar">${esc(e[veld])}</span></div>` + ookRegel(e, veld) };
+      }
+      return null;
+    }
+    const q = mvVraag(id);
+    if (!q) return null;
+    delete q.e;   /* de vraag wordt bewaard: geen heel lemma erin */
+    return Object.assign(q, { ar: true, optAr: true, uitleg: `<div><span class="klein">meervoud</span> <span class="ar">${esc(e.mv)}</span></div>` + ookRegel(e, 'mv') });
+  } catch (err) { return null; }
+}
+
 function tekenVormVraag(blad, soort) {
   const sk = lesSleutel() + '~' + soort;
   if (!S.vv) S.vv = {};
@@ -5461,6 +5898,7 @@ function tekenIndex() {
   }
 
   if (!rijen.length) {
+    if (wi.zoek.trim() && wi.bereik !== 'geen' && wi.soort !== 'geen') { blad.appendChild(wbZoekLeeg(wi.zoek)); return blad; }
     blad.appendChild(el('div', 'leeg', wi.bereik === 'geen' || wi.soort === 'geen'
       ? 'Alle knoppen staan uit. Zet er een aan om woorden te zien.'
       : wi.zoek.trim()
@@ -5640,7 +6078,8 @@ function hhBegin(extra) {
   const ids = hhKlaar(tot).slice(0, HH_MAX);
   if (!ids.length) { hhWeg(); return; }
   /* de oudste dertig, maar in een willekeurige volgorde; twee kanten op door elkaar */
-  const items = meng(ids).map(id => ({ id, r: Math.random() < 0.5 ? 'a' : 'n' }));
+  /* v215: woorden die je al eens goed had, krijgen soms een vraag naar een vorm (meervoud, tegenwoordige tijd, maṣdar) */
+  const items = meng(ids).map(id => ({ id, r: hhVormKan(id) && Math.random() < 0.34 ? 'v' : Math.random() < 0.5 ? 'a' : 'n' }));
   S.hh = { dag: hhVandaag(), extra: !!extra, items, rij: items.map((_, k) => k), tot: items.length, klaar: 0, goed: 0,
            uitslag: {}, vraag: null, antwoord: null, keer: null, af: false };
   hhBewaar();
@@ -5682,7 +6121,8 @@ function hhAfleiders(id, waarde, n) {
 }
 function hhVraag(it) {
   const e = lem(it.id);
-  return it.r === 'a'
+  if (it.r === 'v') { const q = hhVormVraag(it.id); if (q) return q; }
+  return it.r !== 'n'
     ? { kop: 'Wat betekent dit woord?', tekst: vormVan(e), ar: true, optAr: false, goed: e.nl, opties: meng([e.nl, ...hhAfleiders(it.id, a => a.nl, 3)]) }
     : { kop: 'Welk Arabisch woord betekent dit?', tekst: e.nl, ar: false, optAr: true, goed: vormVan(e), opties: meng([vormVan(e), ...hhAfleiders(it.id, vormVan, 3)]) };
 }
@@ -5834,6 +6274,7 @@ function tekenHerhaal() {
   const kaart = el('div', 'vraagkaart');
   kaart.appendChild(el('div', 'vraag-kop', esc(v.kop)));
   kaart.appendChild(el('div', 'vraag-tekst' + (v.ar ? ' ar' : ' nl-serif'), esc(v.tekst)));
+  if (v.sub) kaart.appendChild(el('div', 'vraag-sub', esc(v.sub)));
   const h = hhLees(it.id), bron = hhBron(it.id);
   if (!klaar) {
     const keer = h.bak <= 1 ? 'eerste keer herhalen' : h.bak + 'e keer herhalen';
@@ -5855,7 +6296,7 @@ function tekenHerhaal() {
   } else {
     const e = lem(it.id), goed = H.keer === 'goed';
     let u = `<b class="${goed ? 'ok' : 'nok'}">${goed ? 'Goed' : H.antwoord === WEET_NIET ? 'Het antwoord' : 'Niet goed'}</b> ` +
-      `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}`;
+      `<span class="ar">${esc(e.lemma)}</span> — ${esc(e.nl)}` + (v.uitleg || '');
     if (bron) u += `<div class="klein">uit ${esc(bron)}</div>`;
     /* het eerste antwoord heeft het bakje al verzet: laat zien waar het nu staat */
     const bak = Math.min(6, h.bak);
@@ -6376,11 +6817,7 @@ function etOnbekend(w, sp) {
   etVertaal(w.t).then(t => { vt.innerHTML = esc(t) + ' <span class="et-bron">Google Translate</span>'; })
     .catch(() => { vt.innerHTML = '<span class="klein">Vertalen lukt nu niet.</span>'; });
   const wb = etWoordenboek(w.t);
-  if (wb) {
-    const b = el('button', 'knop zacht wb-open', 'Open in woordenboek');
-    b.onclick = () => toonScan(wb);
-    d.appendChild(b);
-  }
+  if (wb) etWoordenboekVak(w.t, wb, d);
   p.appendChild(d);
   document.getElementById('paneel').classList.add('aan');
   document.getElementById('sluier').classList.add('aan');
@@ -6392,12 +6829,15 @@ function etOnbekend(w, sp) {
 const ET_ABC = 'ءابتثجحخدذرزسشصضطظعغفقكلمنهوي';
 const etHamza = s => s.replace(/[أإآؤئ]/g, 'ء');
 const etAbcSleutel = s => [...etHamza(s)].map(c => String.fromCharCode(65 + Math.max(0, ET_ABC.indexOf(c)))).join('');
-let ET_WB = null;
+let ET_WB = null, ET_SLEUTELS = null;
 function etWoordenboek(woord) {
-  if (!S.woordenboek) return null;
+  const idx = WB.idx;
+  if (!idx) return null;
   if (!ET_WB) {
     ET_WB = new Map();
-    for (const [k, v] of Object.entries(S.woordenboek)) if ([...k].length === 3 || [...k].length === 4) ET_WB.set(etHamza(k), v);
+    for (const [k, n] of [...Object.entries(idx.ben || {}), ...Object.entries(idx.stam)])
+      if ([...k].length === 3 || [...k].length === 4) ET_WB.set(etHamza(k), { r: k, blok: n, benaderd: !!(idx.ben && k in idx.ben && !(k in idx.stam)) });
+    ET_SLEUTELS = [...ET_WB.keys()].map(k => [etAbcSleutel(k), k]).sort((x, y) => x[0] < y[0] ? -1 : 1);
   }
   let s = etHamza(woord.replace(/[\u064B-\u0652\u0670\u0640]/g, '')).replace(/[آ]/g, 'ء').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   for (const p of ['وال', 'فال', 'بال', 'كال', 'لل', 'ال']) if (s.startsWith(p) && s.length - p.length >= 3) { s = s.slice(p.length); break; }
@@ -6408,14 +6848,14 @@ function etWoordenboek(woord) {
   /* een zwakke laatste letter staat in het woordenboek vaak als و of ي */
   const vind = r => [r, r.replace(/[اي]$/, 'و'), r.replace(/[او]$/, 'ي')].find(x => ET_WB.has(x));
   let best = null;
-  const probeer = idx => {
+  const probeer = ix => {
     let kost = 0;
-    L.forEach((c, x) => { if (!idx.includes(x)) kost += ZWAK.includes(c) ? 1 : 6; });
+    L.forEach((c, x) => { if (!ix.includes(x)) kost += ZWAK.includes(c) ? 1 : 6; });
     /* een م, ت, ي of ن vooraan is bij langere woorden meestal een voorvoegsel */
-    if (idx[0] === 0 && L.length >= 4 && 'متين'.includes(L[0])) kost += 1.5;
-    const r0 = idx.map(i => L[i]).join(''), r = vind(r0);
-    if (idx.length === 4 && !r) return;
-    if (r) kost -= idx.length === 4 ? 3 : 2;
+    if (ix[0] === 0 && L.length >= 4 && 'متين'.includes(L[0])) kost += 1.5;
+    const r0 = ix.map(i => L[i]).join(''), r = vind(r0);
+    if (ix.length === 4 && !r) return;
+    if (r) kost -= ix.length === 4 ? 3 : 2;
     if (!best || kost < best.kost) best = { r: r || r0, kost };
   };
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) for (let k = j + 1; k < L.length; k++) {
@@ -6424,15 +6864,12 @@ function etWoordenboek(woord) {
   }
   if (!best) return null;
   if (ET_WB.has(best.r)) return ET_WB.get(best.r);
-  /* de stam die alfabetisch net ervoor komt */
+  /* niet gevonden: de stam die alfabetisch net ervoor komt; daar staat hij vlak na */
   const sl = etAbcSleutel(best.r);
-  let voor = null, vs = '';
-  for (const [k, v] of ET_WB) { const ks = etAbcSleutel(k); if (ks <= sl && ks > vs) { vs = ks; voor = v; } }
+  let voor = null;
+  for (const [ks, k] of ET_SLEUTELS) { if (ks <= sl) voor = k; else break; }
   if (!voor) return null;
-  const blad = voor.paginas[voor.paginas.length - 1];
-  const nr = parseInt(blad), kant = blad.replace(/\d+/, '');
-  const volgend = kant === 'a' ? nr + 'b' : (nr + 1) + 'a';
-  return { wortel: best.r, paginas: [blad, volgend], regel: 0, totaal: 1, benaderd: true };
+  return { r: best.r, blok: ET_WB.get(voor).blok, benaderd: true };
 }
 function etKnoppen(w, z) {
   const p = document.getElementById('paneelInhoud');
@@ -6818,18 +7255,22 @@ function gramVoorLes() {
   /* v155: de lessen van deze les van Qaṣaṣ, en eerdere die nog niet af zijn
      (niet de vrije lessen: die komen alleen bij hun eigen les) */
   const alle = Gram.LESSEN.filter(x => x.qasas != null &&
-    (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x))));
+    (x.qasas === S.les || (x.qasas < S.les && !x.vrij && !gramAf(x) && !gramOver(x))));
   /* v159: hoogstens 3 nog niet afgeronde tegelijk, de oudste eerst; wat al af
      is van deze les blijft zichtbaar (met ✓). De rest komt bij de volgende
      leeslessen vanzelf aan de beurt. */
   const sl = lesSleutel();
   /* de keuze blijft vast zolang je in deze les bent; anders schuift er na elke
      afgeronde grammaticales een nieuwe bij */
-  if (!GRAM_KEUZE[sl]) GRAM_KEUZE[sl] = alle.filter(x => !gramAf(x)).slice(0, 3).map(x => x.id);
+  if (!GRAM_KEUZE[sl]) GRAM_KEUZE[sl] = alle.filter(x => !gramAf(x) && !gramOver(x)).slice(0, 3).map(x => x.id);
   return alle.filter(x => GRAM_KEUZE[sl].includes(x.id) || (gramAf(x) && x.qasas === S.les));
 }
 const GRAM_KEUZE = {};
 const gramAf = x => !!(S.gram[x.id] || {}).o;
+/* v216: een grammaticales die je in een les hebt overgeslagen, komt in latere lessen niet terug
+   (voor wie al verder is). Overslaan zet 'g:<id>' in S.rt van die les, net als afronden; in Boeken >
+   Grammatica blijft hij gewoon open staan, zodat je hem later alsnog kunt doen. */
+const gramOver = x => Object.keys(S.rt || {}).some(k => (S.rt[k] || []).includes('g:' + x.id));
 
 /* Waar staat het? Alleen voor de lessen die je in een woord zeker kunt
    aanwijzen. 'Het … van …', het beschrijvende woord, de zin, niet en de
@@ -6897,7 +7338,7 @@ function gramTipWeg() { try { return JSON.parse(localStorage.getItem(GTIP) || '[
 let gramTipI = null;   /* welk kaartje je bekeek */
 function gramTip(L) {
   const alle = gramVoorLes();
-  const open = alle.filter(x => !gramAf(x));
+  const open = alle.filter(x => !gramAf(x) && !gramOver(x));
   if (!open.length || gramTipWeg().includes(S.les)) return null;
   const d = el('div', 'gram-tip');
   const af = alle.length - open.length;
@@ -7606,9 +8047,6 @@ document.getElementById('btnIndex').onclick = () => {
 
 document.getElementById('btnDicht').onclick = sluitPaneel;
 document.getElementById('scanDicht').onclick = () => document.getElementById('scan').classList.remove('aan');
-/* twee keer tikken op de scan sluit hem ook */
-document.getElementById('scanBeeld').ondblclick = () =>
-  document.getElementById('scan').classList.remove('aan');
 document.getElementById('scan').onclick = ev => {
   if (ev.target.id === 'scan') ev.currentTarget.classList.remove('aan');
 };
@@ -7691,6 +8129,7 @@ function opstartWeg() {
       S.lemmas = wo.lemmas;
       S.woordenboek = wo.woordenboek || {};
     }
+    WB.index().catch(() => null);   /* v203: de woordenboekindex alvast klaarzetten */
     /* wie hier het laatst inlogde, zodat de juiste voortgang meteen staat */
     const wie = localStorage.getItem(WIE);
     if (wie) Opslag.gebruiker = wie.toLowerCase();
